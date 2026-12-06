@@ -1,0 +1,359 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Lamp Bridge Toggle</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+/* VOICE work: a design review for one decision, read by the person who runs the booth
+   IDEA a hardware spec sheet: aluminium faceplate, black lettering, one orange pointer for the pick
+   PICTURE the audio MacBook's menu bar with the recommended switch open, clickable on and off
+   COLOUR aluminium #e9eaec, black ink, orange #ff4f00 pointer; LED green/grey only for on/off states
+   TYPE Geist throughout; mac mockups use the system font
+   LAYOUT title and verdict across the top, desktop mock full width under it, then four option rows, table, plan */
+:root{color-scheme:light dark;--bg:light-dark(#e9eaec,#141517);--panel:light-dark(#f6f6f7,#1d1f21);--ink:light-dark(#111214,#ecedef);--soft:light-dark(#55585e,#a3a6ac);--rule:light-dark(#c9cbcf,#2f3236);--or:#ff4f00;--orInk:light-dark(#c23a00,#ff7a3d);--on:#30d158;--off:#8e8e93}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html{scroll-padding-top:72px}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Geist,system-ui,-apple-system,sans-serif;overflow-x:clip}
+.band{padding-block:clamp(28px,4vw,56px);padding-left:max(5vw,16px);padding-right:max(5vw,16px)}
+.wrap{max-width:1240px;margin:0 auto}
+h1{font-size:clamp(32px,4.6vw,50px);line-height:1.05;letter-spacing:-.02em;margin:0 0 14px;font-weight:700;text-wrap:balance;max-width:18ch}
+h2{font-size:clamp(24px,2.6vw,32px);line-height:1.1;letter-spacing:-.015em;margin:0 0 12px;font-weight:700;text-wrap:balance}
+h3{font-size:20px;line-height:1.2;margin:0 0 6px;font-weight:600}
+p{margin:0 0 12px;max-width:68ch}
+.lede{font-size:18px;color:var(--ink);max-width:62ch}
+.muted{color:var(--soft)}
+.small{font-size:13px;color:var(--soft)}
+.top{display:grid;grid-template-columns:minmax(0,1.15fr) minmax(0,1fr);gap:24px 48px;align-items:end}
+.figs{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));border-top:2px solid var(--ink)}
+.figs div{padding:10px 12px 0 0}
+.figs b{display:block;font-size:clamp(22px,2.4vw,30px);line-height:1.1;font-weight:700}
+.figs span{font-size:14px;color:var(--soft)}
+nav.scroll{display:flex;gap:6px;overflow-x:auto;padding:10px max(5vw,16px);border-block:1px solid var(--rule);background:var(--panel)}
+nav.scroll a{flex:none;color:var(--ink);text-decoration:none;font-size:14px;padding:8px 12px;border-radius:6px}
+nav.scroll a:hover,nav.scroll a:focus-visible{background:var(--bg);outline:none}
+@media(min-width:900px){nav.scroll{position:sticky;top:0;z-index:5}}
+/* mac desktop mock */
+.desk{position:relative;border-radius:12px;overflow:hidden;background:radial-gradient(120% 90% at 20% 110%,#3a2f4a 0,#1f2433 45%,#12151c 100%);min-height:360px;box-shadow:0 1px 0 #ffffff22 inset,0 18px 40px -24px #000a;font-family:-apple-system,"SF Pro Text",system-ui,sans-serif;color:#f2f2f7}
+.mbar{display:flex;align-items:center;gap:16px;height:26px;padding:0 12px;background:#1c1c1ecc;font-size:13px;backdrop-filter:blur(8px)}
+.mbar .r{margin-left:auto;display:flex;gap:14px;align-items:center}
+.mbar b{font-weight:600}
+.lampbtn{display:grid;place-items:center;width:28px;height:22px;border-radius:5px;border:0;background:#ffffff2e;color:#fff;cursor:pointer;padding:0}
+.lampbtn:focus-visible{outline:2px solid var(--or)}
+.menu{position:absolute;top:32px;right:min(170px,30%);width:min(320px,calc(100% - 24px));background:#2a2a2dee;border:1px solid #ffffff22;border-radius:9px;padding:6px;font-size:13px;box-shadow:0 16px 36px #0009}
+.mrow{display:flex;align-items:center;gap:8px;padding:5px 8px;border-radius:5px;min-height:26px}
+.mrow.act:hover{background:#0a84ff;cursor:default}
+.mhead{justify-content:space-between;padding:8px}
+.mhead strong{font-size:14px}
+.sep{height:1px;background:#ffffff1f;margin:5px 8px}
+.led{width:8px;height:8px;border-radius:50%;background:var(--on);flex:none;box-shadow:0 0 6px #30d15899}
+.led.x{background:#636366;box-shadow:none}
+.st{color:#aeaeb2;margin-left:auto;white-space:nowrap}
+.sw{position:relative;width:38px;height:22px;border-radius:11px;border:0;background:var(--on);cursor:pointer;flex:none;transition:background .2s}
+.sw::after{content:"";position:absolute;top:2px;left:18px;width:18px;height:18px;border-radius:50%;background:#fff;box-shadow:0 1px 2px #0006;transition:left .2s}
+.sw[aria-checked=false]{background:#5a5a5e}.sw[aria-checked=false]::after{left:2px}
+.sw:focus-visible{outline:2px solid var(--or);outline-offset:2px}
+.chk{width:14px;text-align:center}
+.note{position:absolute;left:18px;bottom:16px;max-width:min(330px,calc(100% - 36px));font:14px/1.45 Geist,system-ui,sans-serif;color:#e9eaec}
+.note b{color:#ff8a4d}
+@media(prefers-reduced-motion:reduce){.sw,.sw::after{transition:none}}
+/* route */
+.route{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:0;margin-top:18px}
+.stn{position:relative;padding:14px 10px 0 0;border-top:6px solid var(--ink)}
+.stn::before{content:"";position:absolute;top:-12px;left:0;width:14px;height:14px;border-radius:50%;background:var(--bg);border:4px solid var(--ink)}
+.stn.pick{border-top-color:var(--or)}.stn.pick::before{border-color:var(--or)}
+.stn b{display:block;font-size:15px}.stn span{font-size:14px;color:var(--soft)}
+.zone{display:grid;grid-template-columns:2fr 3fr 1fr;gap:10px;margin-top:12px;font-size:13px;color:var(--soft)}
+.zone div{border-top:1px solid var(--rule);padding-top:4px}
+/* options */
+.opt{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:28px 48px;padding-block:36px;border-top:1px solid var(--rule)}
+.opt:first-of-type{border-top:2px solid var(--ink)}
+.tag{display:inline-block;font-size:13px;font-weight:600;padding:3px 9px;border-radius:4px;background:var(--ink);color:var(--bg);margin-bottom:8px}
+.tag.pick{background:var(--or);color:#111}
+.pc{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:16px;margin-top:14px}
+.pc h4{margin:0 0 4px;font-size:14px;font-weight:600}
+.pc ul{margin:0;padding-left:18px;font-size:15px}.pc li{margin-bottom:5px}
+.how{font-size:15px;color:var(--soft);border-left:3px solid var(--rule);padding-left:12px;margin-top:12px}
+.mock{border-radius:10px;overflow:hidden;font-family:-apple-system,"SF Pro Text",system-ui,sans-serif;align-self:start}
+.win{background:#2b2b2e;color:#f2f2f7;border:1px solid #ffffff1a;box-shadow:0 14px 30px -18px #000c}
+.tbar{display:flex;align-items:center;gap:7px;height:30px;padding:0 12px;background:#38383b;font-size:13px;color:#c7c7cc}
+.tbar i{width:12px;height:12px;border-radius:50%;background:#ff5f57}.tbar i:nth-child(2){background:#febc2e}.tbar i:nth-child(3){background:#28c840}
+.tbar span{margin:0 auto;padding-right:50px}
+.big{display:grid;justify-items:center;gap:14px;padding:28px 20px 22px}
+.bigbtn{width:150px;height:150px;border-radius:50%;border:0;background:radial-gradient(circle at 50% 35%,#3ee26a,#1f9e43);color:#06210f;font:700 28px/1 -apple-system,system-ui,sans-serif;box-shadow:0 0 0 8px #30d15833,0 8px 18px #0008 inset;cursor:pointer}
+.bigbtn[aria-pressed=false]{background:radial-gradient(circle at 50% 35%,#6a6a6e,#3d3d40);color:#e5e5ea;box-shadow:0 0 0 8px #ffffff10,0 8px 18px #0008 inset}
+.bigbtn:focus-visible{outline:3px solid var(--or);outline-offset:6px}
+.leds{display:flex;gap:18px;font-size:13px;color:#c7c7cc;flex-wrap:wrap;justify-content:center}
+.leds span{display:flex;align-items:center;gap:6px}
+.wbtn{font:13px -apple-system,system-ui,sans-serif;color:#f2f2f7;background:#4a4a4e;border:0;border-radius:6px;padding:6px 12px}
+.icons{position:relative;min-height:300px;background:linear-gradient(160deg,#2e4a5a,#1b2533);padding:22px;display:flex;gap:26px;align-items:flex-start}
+.ic{display:grid;justify-items:center;gap:6px;width:84px;font-size:12px;color:#fff;text-align:center}
+.ic div{width:64px;height:64px;border-radius:15px;display:grid;place-items:center;box-shadow:0 4px 10px #0007}
+.ban{position:absolute;right:14px;bottom:16px;width:min(280px,calc(100% - 28px));background:#2c2c2ef2;border-radius:12px;padding:10px 12px;font-size:12px;color:#e5e5ea;box-shadow:0 8px 20px #0008}
+.ban b{display:block;font-size:13px;color:#fff}
+.lc{background:#1e1e20;color:#f2f2f7;border:1px solid #ffffff1a;font-size:13px}
+.lc .row{display:flex;align-items:center;gap:10px;padding:11px 14px;border-top:1px solid #ffffff12}
+.lc .row:first-of-type{border-top:0}
+.pill{font-size:11px;font-weight:700;letter-spacing:.02em;padding:3px 7px;border-radius:4px;background:#1f5130;color:#7ef0a0;white-space:nowrap}
+.pill.x{background:#4a2a12;color:#ffb27a}
+/* table */
+.scroll{overflow-x:auto}
+table{border-collapse:collapse;width:100%;font-size:15px;background:var(--panel)}
+th,td{text-align:left;padding:10px 12px;border-bottom:1px solid var(--rule);vertical-align:top}
+thead th{border-bottom:2px solid var(--ink);font-weight:600}
+th.pk,td.pk{background:color-mix(in srgb,var(--or) 12%,var(--panel))}
+tbody th{font-weight:500;color:var(--soft)}
+.y{color:light-dark(#1d7a3a,#4ade80);font-weight:600}.n{color:var(--orInk);font-weight:600}
+/* plan */
+.cols{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:32px 48px}
+ol.steps{margin:0;padding:0;list-style:none;counter-reset:s}
+ol.steps li{counter-increment:s;position:relative;padding:0 0 16px 44px}
+ol.steps li::before{content:counter(s);position:absolute;left:0;top:0;width:30px;height:30px;border-radius:50%;border:2px solid var(--ink);display:grid;place-items:center;font-weight:600;font-size:14px}
+ol.steps li.or::before{border-color:var(--or);background:var(--or);color:#111}
+.dec{background:var(--panel);border:1px solid var(--rule);border-radius:8px;padding:14px 16px;margin-bottom:12px}
+.dec b{display:block}
+code{font-size:14px;overflow-wrap:anywhere;background:var(--panel);padding:1px 5px;border-radius:4px}
+@media(max-width:900px){.top,.opt,.cols{grid-template-columns:minmax(0,1fr)}.route{grid-template-columns:repeat(3,minmax(0,1fr));row-gap:28px}.zone{display:none}}
+@media(max-width:600px){.figs{grid-template-columns:minmax(0,1fr)}.pc{grid-template-columns:minmax(0,1fr)}.route{grid-template-columns:repeat(2,minmax(0,1fr))}.menu{right:12px}.desk{min-height:350px}.icons{min-height:330px}table{font-size:13px}th,td{padding:6px 4px}.mbar .hide{display:none}}
+</style>
+</head>
+<body>
+
+<header class="band">
+ <div class="wrap top">
+  <div>
+   <h1>A one-click switch for the WING lamp bridge</h1>
+   <p class="lede">My pick is a <b>menu bar app</b> on the audio MacBook. One click turns the bridge on or off, and it shows whether the stage Mac and the WING are connected. The bridge that already works keeps doing the forwarding. The app is just its on/off switch and status light.</p>
+  </div>
+  <div class="figs">
+   <div><b>1 click</b><span>to turn it on or off</span></div>
+   <div><b>Same bridge</b><span>still restarts itself if it crashes</span></div>
+   <div><b>~1 day</b><span>to build. Runs on Monterey 12.7, Intel</span></div>
+  </div>
+ </div>
+</header>
+
+<div class="band" style="padding-top:0">
+ <div class="wrap">
+  <div class="desk" id="desk">
+   <div class="mbar"><b></b><b>Finder</b><span class="hide">File</span><span class="hide">Edit</span><span class="hide">View</span>
+    <span class="r"><button class="lampbtn" id="lampIcon" aria-label="WING Lamp Bridge menu"></button><span class="hide">Wi‑Fi</span><span>Sat 9:41 PM</span></span>
+   </div>
+   <div class="menu" role="menu" aria-label="WING Lamp Bridge">
+    <div class="mrow mhead"><strong>WING Lamp Bridge</strong><button class="sw" id="sw" role="switch" aria-checked="true" aria-label="Bridge on"></button></div>
+    <div class="mrow" id="m1"></div>
+    <div class="mrow" id="m2"></div>
+    <div class="mrow" id="m3"></div>
+    <div class="sep"></div>
+    <div class="mrow act">Flash lamp for 3 seconds</div>
+    <div class="mrow act">Open log…</div>
+    <div class="sep"></div>
+    <div class="mrow act">Uninstall…</div>
+    <div class="mrow act"><span class="chk"></span>Quit menu (bridge stays as it is)</div>
+   </div>
+  </div>
+  <p style="margin:12px 0 0"><b style="color:var(--orInk)">Try it:</b> flip the switch. When it's off the menu bar lamp goes hollow, the bridge sends lamp OFF and stops, and it comes back on at the next login, so it's always on by default.</p>
+  <p class="small" style="margin-top:4px">Mockup. Times and counts are sample values, not from the real bridge.</p>
+ </div>
+</div>
+
+<nav class="scroll" aria-label="Sections"><a href="#where">Where the switch sits</a><a href="#options">Four ways to build it</a><a href="#compare">Side by side</a><a href="#off">What "off" means</a><a href="#plan">Build plan</a></nav>
+
+<section class="band" id="where">
+ <div class="wrap">
+  <h2>The switch sits beside the bridge, not inside the signal path</h2>
+  <p>Today the bridge is an invisible LaunchAgent (<code>com.livecue.winglampbridge</code>). It starts at login and nothing on screen shows it. A toggle app adds a visible control on the audio MacBook. The lamp signal still goes the same way.</p>
+  <div class="route">
+   <div class="stn"><b>LiveCue</b><span>stage Mac sends ch 6 CC16</span></div>
+   <div class="stn"><b>Network MIDI</b><span>Network Session 1 over Ethernet</span></div>
+   <div class="stn pick"><b>Toggle app</b><span>menu bar: on, off and status</span></div>
+   <div class="stn"><b>Bridge agent</b><span>forwards only <code>B5 10 xx</code></span></div>
+   <div class="stn"><b>USB</b><span>WING Port 4</span></div>
+   <div class="stn"><b>Lamp</b><span>flashes on cue</span></div>
+  </div>
+  <div class="zone"><div>Stage Mac</div><div>Audio MacBook Pro 2016, macOS 12.7.6</div><div>WING</div></div>
+ </div>
+</section>
+
+<section class="band" id="options" style="padding-bottom:0">
+ <div class="wrap">
+  <h2>Four ways to build it</h2>
+  <p class="muted">Each one gets a mockup, what the person at the desk does, and the tradeoffs.</p>
+
+  <article class="opt">
+   <div class="mock" aria-hidden="true">
+    <div class="desk" style="min-height:250px">
+     <div class="mbar"><span class="r"><span class="lampbtn" style="background:#ffffff2e" id="lampMini"></span><span>9:41 PM</span></span></div>
+     <div class="menu" style="right:40px;width:240px">
+      <div class="mrow mhead"><strong>WING Lamp Bridge</strong><span class="sw" style="display:block"></span></div>
+      <div class="mrow"><span class="led"></span>Stage Mac<span class="st">connected</span></div>
+      <div class="mrow"><span class="led"></span>WING Port 4<span class="st">seen</span></div>
+      <div class="sep"></div><div class="mrow">Flash lamp for 3 seconds</div>
+     </div>
+    </div>
+   </div>
+   <div>
+    <span class="tag pick">Recommended</span>
+    <h3>A. Menu bar app that controls the bridge</h3>
+    <p>A small lamp icon in the menu bar. Click it, flip the switch. The icon is filled when the bridge is on and hollow when it's off, so you can see the state from across the desk.</p>
+    <div class="pc">
+     <div><h4>Pros</h4><ul><li>The working bridge stays the engine, so it still restarts itself and still sends lamp OFF when it stops</li><li>State is always visible, with no window to lose behind other apps</li><li>Shows the stage Mac and the WING as separate lights, so you can tell which side is down</li><li>Flash test is one click. No Terminal and no <code>.command</code> files</li></ul></div>
+     <div><h4>Cons</h4><ul><li>Two pieces to install and update together (the app and the agent)</li><li>Bridge needs a small 1.2 update to write its status for the app to read</li><li>Unsigned, so the first open needs right-click → Open</li><li>Monterey has no SwiftUI menu bar API, so it's built with AppKit</li></ul></div>
+    </div>
+    <p class="how">How it works: the switch runs <code>launchctl bootstrap</code> / <code>bootout</code> on the existing agent. The status lights come from a small file the bridge rewrites every couple of seconds.</p>
+   </div>
+  </article>
+
+  <article class="opt">
+   <div class="mock win">
+    <div class="tbar"><i></i><i></i><i></i><span>WING Lamp Bridge</span></div>
+    <div class="big">
+     <button class="bigbtn" id="bigbtn" aria-pressed="true">ON</button>
+     <div style="font-size:14px" id="bigcap">Forwarding cues to WING Port 4</div>
+     <div class="leds"><span><i class="led"></i>Stage Mac</span><span><i class="led"></i>WING</span><span style="color:#8e8e93">37 lamp cues tonight</span></div>
+     <button class="wbtn">Flash test</button>
+    </div>
+   </div>
+   <div>
+    <span class="tag">Option B</span>
+    <h3>B. A window app with one big button</h3>
+    <p>A normal app in the Dock. Open it, hit the big green button. It's basically the old WING Lamp Receiver cut down to a single button, and the bridge runs inside the app itself.</p>
+    <div class="pc">
+     <div><h4>Pros</h4><ul><li>Easiest for a volunteer to understand</li><li>Huge target, readable from a distance</li><li>One piece: no LaunchAgent, no <code>launchctl</code></li></ul></div>
+     <div><h4>Cons</h4><ul><li>Quit the app or let it crash and the lamp stops following cues, with no auto-restart</li><li>After a reboot someone has to open it, unless it's added to Login Items</li><li>Easy to bury behind the DAW or close by accident</li><li>Throws away the always-on behaviour you already tested on Nov 21</li></ul></div>
+    </div>
+   </div>
+  </article>
+
+  <article class="opt">
+   <div class="mock" aria-hidden="true">
+    <div class="icons">
+     <div class="ic"><div style="background:linear-gradient(#3ee26a,#1f9e43)"><svg width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="#06210f" stroke-width="2.4" stroke-linecap="round"><path d="M12 3v8"/><path d="M6.3 7.5a8 8 0 1 0 11.4 0"/></svg></div>Bridge On</div>
+     <div class="ic"><div style="background:linear-gradient(#6a6a6e,#3d3d40)"><svg width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="#e5e5ea" stroke-width="2.4" stroke-linecap="round"><path d="M12 3v8"/><path d="M6.3 7.5a8 8 0 1 0 11.4 0"/></svg></div>Bridge Off</div>
+     <div class="ban"><b>Bridge On</b>WING Lamp Bridge started. Check the log to see whether the WING is connected.</div>
+    </div>
+   </div>
+   <div>
+    <span class="tag">Option C</span>
+    <h3>C. Two icons: "Bridge On" and "Bridge Off"</h3>
+    <p>Two tiny apps (AppleScript or a Shortcut) that start and stop the existing agent. Put them on the desktop or in the Dock. Monterey's Shortcuts app can also pin them to the menu bar.</p>
+    <div class="pc">
+     <div><h4>Pros</h4><ul><li>About an hour to make, with nothing new to maintain</li><li>Uses the installed bridge exactly as it is</li><li>Fine as a stopgap this Sunday</li></ul></div>
+     <div><h4>Cons</h4><ul><li>No way to see whether it's on right now</li><li>Can't tell you the WING is unplugged</li><li>Two buttons for one job, and easy to click the wrong one</li><li>Shortcuts and AppleScript ask for permissions the first time</li></ul></div>
+    </div>
+   </div>
+  </article>
+
+  <article class="opt">
+   <div class="mock lc" aria-hidden="true">
+    <div class="tbar" style="background:#2a2a2d"><i></i><i></i><i></i><span>LiveCue Status</span></div>
+    <div class="row"><span class="led"></span>Network session<span class="st">Network Session 1</span></div>
+    <div class="row"><span class="led"></span>Audio MacBook<span class="st">seen over Bonjour</span></div>
+    <div class="row"><span class="led"></span>Lamp bridge<span class="st"><span class="pill">BRIDGE ONLINE</span></span></div>
+    <div class="row" style="background:#ff4f0014"><span style="font-weight:600">Forward lamp cues</span><span class="st" style="color:#f2f2f7">Armed</span><span class="sw" style="display:block"></span></div>
+    <div class="row"><span class="led x"></span><span style="color:#aeaeb2">When disarmed the bridge keeps running but ignores lamp cues</span></div>
+   </div>
+   <div>
+    <span class="tag">Option D</span>
+    <h3>D. A switch in LiveCue on the stage Mac</h3>
+    <p>The bridge stays always-on. LiveCue gets an "Armed / Disarmed" switch in its Status window and sends that to the bridge over the same network session it already pings every 10 s.</p>
+    <div class="pc">
+     <div><h4>Pros</h4><ul><li>Nobody has to walk to the audio MacBook</li><li>LiveCue already shows BRIDGE ONLINE, so the status is half built</li><li>The person running cues controls the lamp</li></ul></div>
+     <div><h4>Cons</h4><ul><li>Changes both LiveCue and the bridge, so it's two releases</li><li>Nothing on the audio MacBook shows the state</li><li>"Disarmed" isn't "off": the process is still running</li><li>Can't arm it while the network session is down (the lamp wouldn't work then anyway)</li></ul></div>
+    </div>
+   </div>
+  </article>
+ </div>
+</section>
+
+<section class="band" id="compare">
+ <div class="wrap">
+  <h2>Side by side, A covers everything except remote control</h2>
+  <div class="scroll">
+   <table class="stack">
+    <thead><tr><th></th><th class="pk">A. Menu bar</th><th>B. Window</th><th>C. Two icons</th><th>D. In LiveCue</th></tr></thead>
+    <tbody id="tb"></tbody>
+   </table>
+  </div>
+  <p class="small" style="margin-top:8px">Effort is a rough estimate for building, testing with virtual MIDI and packaging. It doesn't include the hardware check at church.</p>
+ </div>
+</section>
+
+<section class="band" id="off" style="background:var(--panel)">
+ <div class="wrap cols">
+  <div>
+   <h2>Decide what "off" means before building any of them</h2>
+   <p>These are the questions that make a toggle either trustworthy or confusing. My proposed answers are below. All of them apply to A, and most apply to C and D.</p>
+  </div>
+  <div>
+   <div class="dec"><b>Off sends lamp OFF first</b>The bridge already does this when it's stopped, so a toggle mid-flash never leaves the lamp lit.</div>
+   <div class="dec"><b>Off lasts until the next login (decided)</b>Off is for diagnosis. A restart or reopening the app turns the bridge back on, so it's never left off by accident.</div>
+   <div class="dec"><b>Always on at login (decided)</b>No checkbox. With automatic login, the lamp works after a power cut without anyone touching it. The menu warns if automatic login is off.</div>
+   <div class="dec"><b>Warn about Live routing</b>If Audio MIDI Setup's Live routing is also set, the lamp gets sent twice. The app can check for this and say so.</div>
+  </div>
+ </div>
+</section>
+
+<section class="band" id="plan">
+ <div class="wrap cols">
+  <div>
+   <h2>Option A is chosen and built as bridge 1.2</h2>
+   <ol class="steps">
+    <li class="or"><b>Bridge 1.2:</b> write <code>status.json</code> next to the binary every 2 s (stage Mac seen, WING seen, last lamp value and time, counts). Everything else stays the same.</li>
+    <li class="or"><b>Menu bar app:</b> AppKit <code>NSStatusItem</code>, universal binary, macOS 11 minimum. The switch calls <code>launchctl</code>; the lights read the status file.</li>
+    <li><b>One installer:</b> the zip carries the app plus the agent. Opening the app the first time installs the agent, replacing the <code>.command</code> scripts.</li>
+    <li><b>Test without the console:</b> extend <code>tools/WINGLampBridge/test.sh</code> with virtual ports, toggle on and off, and check that lamp OFF is sent.</li>
+    <li><b>Test at church:</b> toggle from the audio MacBook during a cue loop, reboot, and confirm it comes back in the state it was left in.</li>
+   </ol>
+  </div>
+  <div>
+   <h3>Later, if it's wanted</h3>
+   <p>Option D works well on top of A: the menu bar app is the local switch, and LiveCue gets an "Armed" switch for the booth. They share the same bridge status, so neither replaces the other.</p>
+   <h3 style="margin-top:22px">Need from you</h3>
+   <p>Who sits at the audio MacBook on a Sunday, and do you want the bridge <b>on</b> after every restart (current behaviour), or <b>off until someone turns it on</b>? That decides the default for the login checkbox.</p>
+   <p class="small">Based on <code>tools/WINGLampBridge</code> (bridge 1.1, LaunchAgent install) and the audio MacBook noted in <code>FABLE_HANDOFF.md</code>: MacBook Pro 15" 2016, Intel, macOS 12.7.6.</p>
+  </div>
+ </div>
+</section>
+
+<script>
+{
+ const rows=[
+  ["Clicks to turn on","1","1 (open app, then press)","1 (double-click)","1, from the stage Mac"],
+  ["See if it's on","Menu bar icon + lights","Big button","No","LiveCue Status window"],
+  ["Shows WING unplugged","Yes","Yes","No","Yes"],
+  ["Restarts if it crashes","Yes (agent)","No","Yes (agent)","Yes (agent)"],
+  ["Survives a reboot","Your choice","Only via Login Items","As left","Always running"],
+  ["Works without the network","Yes","Yes","Yes","No"],
+  ["Changes to the bridge","1.2: status file","Replaced by the app","None","1.2: arm/disarm"],
+  ["Changes to LiveCue","None","None","None","New switch + release"],
+  ["Rough effort","~1 day","~1 day","~1 hour","~1.5 days"]
+ ];
+ const good=v=>/^(Yes|1$|None|Your choice|Menu bar)/.test(v), bad=v=>/^No$/.test(v);
+ const esc=s=>s.replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+ document.getElementById('tb').innerHTML=rows.map(r=>'<tr><th scope="row">'+esc(r[0])+'</th>'+r.slice(1).map((v,i)=>'<td class="'+(i===0?'pk ':'')+(bad(v)?'n':good(v)?'y':'')+'">'+esc(v)+'</td>').join('')+'</tr>').join('');
+ for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}
+
+ const lamp=on=>'<svg width="16" height="16" viewBox="0 0 24 24" fill="'+(on?'#fff':'none')+'" stroke="#fff" stroke-width="1.8" stroke-linejoin="round"><path d="M5 21h8"/><path d="M9 21V12" fill="none"/><path d="M9 12c0-4 2-7 6-8" fill="none"/><path d="M13 3.5l7 3.2-2.2 4.6L11 8z"/></svg>';
+ const sw=document.getElementById('sw'), icon=document.getElementById('lampIcon');
+ document.getElementById('lampMini').innerHTML=lamp(true);
+ const m=[document.getElementById('m1'),document.getElementById('m2'),document.getElementById('m3')];
+ const render=on=>{
+  sw.setAttribute('aria-checked',on);sw.setAttribute('aria-label',on?'Bridge on':'Bridge off');
+  icon.innerHTML=lamp(on);
+  m[0].innerHTML=on?'<span class="led"></span>Stage Mac · Network Session 1<span class="st">connected</span>':'<span class="led x"></span>Bridge is off<span class="st">lamp OFF sent</span>';
+  m[1].innerHTML=on?'<span class="led"></span>WING · Port 4 over USB<span class="st">seen</span>':'<span class="led x"></span>Lamp won\'t follow cues<span class="st">until turned on</span>';
+  m[2].innerHTML=on?'<span class="chk"></span>Last lamp: ON at 9:41:07<span class="st">37 tonight</span>':'<span class="chk"></span>Back on at next login<span class="st"></span>';
+ };
+ let on=true;render(on);
+ sw.addEventListener('click',()=>{on=!on;render(on)});
+ icon.addEventListener('click',()=>sw.focus());
+ const big=document.getElementById('bigbtn'),cap=document.getElementById('bigcap');
+ big.addEventListener('click',()=>{const v=big.getAttribute('aria-pressed')!=='true';big.setAttribute('aria-pressed',v);big.textContent=v?'ON':'OFF';cap.textContent=v?'Forwarding cues to WING Port 4':'Bridge off · lamp OFF sent'});
+}
+</script>
+</body>
+</html>

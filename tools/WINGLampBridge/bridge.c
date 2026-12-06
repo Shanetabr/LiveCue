@@ -10,7 +10,11 @@
 //   F0 7D 4C 43 02 <nonce> <wing 0/1> <major> <minor> F7
 // (0x7D = non-commercial ID, 4C 43 = "LC"). Pings are never forwarded to the WING.
 //
-// Usage: wing-lamp-bridge [--source TEXT] [--dest A,B] [--flash] [--list] [--version]
+// Status (v1.2): every 2 s it rewrites a small JSON file (default
+// ~/Library/Application Support/WINGLampBridge/status.json) that the menu bar app reads.
+// The file is removed when the bridge stops.
+//
+// Usage: wing-lamp-bridge [--source TEXT] [--dest A,B] [--status PATH] [--flash] [--list] [--version]
 //   --flash  send a 3 s flash directly to the WING and exit (local USB test)
 //   --list   print MIDI sources and destinations and exit
 
@@ -21,13 +25,14 @@
 #include <stdarg.h>
 #include <stdatomic.h>
 #include <stdio.h>
+#include <stdlib.h>
 #include <string.h>
 #include <time.h>
 #include <unistd.h>
 
 #define MAX_SRC 16
 #define VERSION_MAJOR 1
-#define VERSION_MINOR 1
+#define VERSION_MINOR 2
 
 static const char *srcMatch = "Network";
 static const char *destMatch = "WING,Port 4";
@@ -40,6 +45,10 @@ static MIDIEndpointRef replyTo[MAX_SRC];   // network destinations, for ping rep
 static int nReplyTo;
 static pthread_mutex_t replyLock = PTHREAD_MUTEX_INITIALIZER;
 static atomic_ulong received, lampCmds, sendsOK, pings;
+static _Atomic long lastHeard, lastLampAt;   // unix seconds, 0 = never
+static _Atomic int lastLamp = -1;
+static char statusPath[1024], statusTmp[1040];
+static char srcName[256], destName[256];
 
 typedef struct {
     unsigned char status, data0; int count;
@@ -104,6 +113,7 @@ static void readProc(const MIDIPacketList *list, void *portRef, void *srcRef) {
     const MIDIPacket *pk = &list->packet[0];
     for (UInt32 i = 0; i < list->numPackets; i++) {
         atomic_fetch_add(&received, 1);
+        atomic_store(&lastHeard, (long)time(NULL));
         for (UInt16 j = 0; j < pk->length; j++) {
             unsigned char b = pk->data[j];
             if (b >= 0xF8) continue;
@@ -121,6 +131,7 @@ static void readProc(const MIDIPacketList *list, void *portRef, void *srcRef) {
             } else {
                 if (ps->status == 0xB5 && ps->data0 == 0x10) {
                     atomic_fetch_add(&lampCmds, 1);
+                    atomic_store(&lastLamp, b); atomic_store(&lastLampAt, (long)time(NULL));
                     OSStatus r = sendLamp(b);
                     if (r == noErr) atomic_fetch_add(&sendsOK, 1);
                     logf_("lamp %s (B5 10 %02X) -> %s", b ? "ON" : "OFF", b, r == noErr ? "sent" : "SEND FAILED");
@@ -143,6 +154,7 @@ static void rescan(void) {
         atomic_store(&dest, found);
         if (found) logf_("WING output: %s", foundName); else logf_("WING output missing (looking for \"%s\")", destMatch);
     }
+    strlcpy(destName, foundName, sizeof destName);
 
     pthread_mutex_lock(&replyLock);
     nReplyTo = 0;
@@ -157,6 +169,8 @@ static void rescan(void) {
         MIDIEndpointRef e = MIDIGetSource(i); name(e, buf, sizeof buf);
         if (containsCI(buf, srcMatch)) want[nWant++] = e;
     }
+    srcName[0] = 0;
+    if (nWant) name(want[0], srcName, sizeof srcName);
     int same = nWant == nConnected;
     for (int i = 0; same && i < nWant; i++) same = want[i] == connected[i];
     if (same) return;
@@ -178,6 +192,30 @@ static void notifyProc(const MIDINotification *n, void *ref) {
 
 static void timerProc(CFRunLoopTimerRef t, void *info) { rescan(); }
 
+static void jsonStr(FILE *f, const char *s) {
+    fputc('"', f);
+    for (; *s; s++) {
+        if (*s == '"' || *s == '\\') fputc('\\', f);
+        if ((unsigned char)*s >= 0x20) fputc(*s, f);
+    }
+    fputc('"', f);
+}
+
+// Written to a temp file and renamed, so the app never reads half a file.
+static void writeStatus(CFRunLoopTimerRef t, void *info) {
+    if (!statusPath[0]) return;
+    FILE *f = fopen(statusTmp, "w");
+    if (!f) return;
+    fprintf(f, "{\"version\":\"%d.%d\",\"pid\":%d,\"updated\":%ld,\n", VERSION_MAJOR, VERSION_MINOR, (int)getpid(), (long)time(NULL));
+    fprintf(f, " \"networkInputs\":%d,\"networkName\":", nConnected); jsonStr(f, srcName);
+    fprintf(f, ",\"lastHeard\":%ld,\n \"wingSeen\":%s,\"wingName\":", atomic_load(&lastHeard), atomic_load(&dest) ? "true" : "false"); jsonStr(f, destName);
+    fprintf(f, ",\n \"lastLamp\":%d,\"lastLampAt\":%ld,\n", atomic_load(&lastLamp), atomic_load(&lastLampAt));
+    fprintf(f, " \"received\":%lu,\"lampCommands\":%lu,\"sendsOK\":%lu,\"pings\":%lu}\n",
+            atomic_load(&received), atomic_load(&lampCmds), atomic_load(&sendsOK), atomic_load(&pings));
+    fclose(f);
+    rename(statusTmp, statusPath);
+}
+
 static void heartbeat(CFRunLoopTimerRef t, void *info) {
     logf_("alive: received %lu, lamp commands %lu, USB sends accepted %lu, test pings answered %lu",
           atomic_load(&received), atomic_load(&lampCmds), atomic_load(&sendsOK), atomic_load(&pings));
@@ -185,6 +223,7 @@ static void heartbeat(CFRunLoopTimerRef t, void *info) {
 
 static void onSignal(int sig) {
     sendLamp(0); usleep(50000);
+    if (statusPath[0]) unlink(statusPath);
     logf_("stopping (signal %d), lamp OFF sent", sig);
     _exit(0);
 }
@@ -202,10 +241,11 @@ int main(int argc, char **argv) {
     for (int i = 1; i < argc; i++) {
         if (!strcmp(argv[i], "--source") && i + 1 < argc) srcMatch = argv[++i];
         else if (!strcmp(argv[i], "--dest") && i + 1 < argc) destMatch = argv[++i];
+        else if (!strcmp(argv[i], "--status") && i + 1 < argc) strlcpy(statusPath, argv[++i], sizeof statusPath);
         else if (!strcmp(argv[i], "--flash")) flash = 1;
         else if (!strcmp(argv[i], "--list")) list = 1;
         else if (!strcmp(argv[i], "--version")) { printf("WING Lamp Bridge %d.%d\n", VERSION_MAJOR, VERSION_MINOR); return 0; }
-        else { fprintf(stderr, "usage: %s [--source TEXT] [--dest A,B] [--flash] [--list] [--version]\n", argv[0]); return 2; }
+        else { fprintf(stderr, "usage: %s [--source TEXT] [--dest A,B] [--status PATH] [--flash] [--list] [--version]\n", argv[0]); return 2; }
     }
 
     OSStatus s = MIDIClientCreate(CFSTR("WING Lamp Bridge"), notifyProc, NULL, &client);
@@ -223,10 +263,16 @@ int main(int argc, char **argv) {
         return 0;
     }
 
+    if (!statusPath[0] && getenv("HOME"))
+        snprintf(statusPath, sizeof statusPath, "%s/Library/Application Support/WINGLampBridge/status.json", getenv("HOME"));
+    snprintf(statusTmp, sizeof statusTmp, "%s.tmp", statusPath);
     signal(SIGTERM, onSignal); signal(SIGINT, onSignal);
     logf_("WING Lamp Bridge %d.%d started (source \"%s\", output \"%s\")", VERSION_MAJOR, VERSION_MINOR, srcMatch, destMatch);
     CFRunLoopAddTimer(CFRunLoopGetCurrent(),
         CFRunLoopTimerCreate(NULL, CFAbsoluteTimeGetCurrent() + 5, 5, 0, 0, timerProc, NULL), kCFRunLoopCommonModes);
+    writeStatus(NULL, NULL);
+    CFRunLoopAddTimer(CFRunLoopGetCurrent(),
+        CFRunLoopTimerCreate(NULL, CFAbsoluteTimeGetCurrent() + 2, 2, 0, 0, writeStatus, NULL), kCFRunLoopCommonModes);
     CFRunLoopAddTimer(CFRunLoopGetCurrent(),
         CFRunLoopTimerCreate(NULL, CFAbsoluteTimeGetCurrent() + 3600, 3600, 0, 0, heartbeat, NULL), kCFRunLoopCommonModes);
     CFRunLoopRun();

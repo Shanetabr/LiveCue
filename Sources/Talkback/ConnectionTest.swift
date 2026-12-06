@@ -165,8 +165,8 @@ final class ConnectionTest {
         } else {
             let bridgeOK = steps.first { $0.id == "bridge" }?.state == .passed
             set("lamp", .failed, bridgeOK
-                ? "The bridge got the message but the lamp didn't flash. On the WING, check Setup → MIDI → Custom Controls is set to USB, and Layer 2, encoder 1 is set to Lamp Brightness. On the audio MacBook, run Test Lamp Flash."
-                : "The lamp didn't flash and the bridge didn't answer. Install WING Lamp Bridge 1.1 on the audio MacBook, then test again.",
+                ? "The bridge got the message but the lamp didn't flash. On the WING, check Setup → MIDI → Custom Controls is set to USB, and Layer 2, encoder 1 is set to Lamp Brightness. On the audio MacBook, click the lamp icon in the menu bar and choose Flash lamp for 3 seconds."
+                : "The lamp didn't flash and the bridge didn't answer. Install WING Lamp Bridge 1.2 on the audio MacBook, then test again.",
                 fix: bridgeOK ? nil : .getBridgeInstaller)
         }
     }
@@ -192,7 +192,7 @@ final class ConnectionTest {
             if FileManager.default.fileExists(atPath: target.path) { try FileManager.default.removeItem(at: target) }
             try FileManager.default.copyItem(at: source, to: target)
             NSWorkspace.shared.activateFileViewerSelecting([target])
-            return "Saved WINGLampBridge.zip to Downloads. AirDrop it or copy it to the audio MacBook, unzip it, then right-click Install WING Lamp Bridge.command and choose Open."
+            return "Saved WINGLampBridge.zip to Downloads. AirDrop it or copy it to the audio MacBook, unzip it, drag WING Lamp Bridge to Applications, then right-click it and choose Open."
         } catch {
             return "Couldn't save the installer: \(error.localizedDescription)"
         }

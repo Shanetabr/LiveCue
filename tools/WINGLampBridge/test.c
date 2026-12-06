@@ -1,6 +1,7 @@
 // Integration test with virtual CoreMIDI ports; no console is addressed.
 // Starts the bridge BEFORE the ports exist (checks hot-plug pickup), injects lamp ON/OFF
-// with running status plus an unrelated CC, then stops the bridge and expects a final OFF.
+// with running status plus an unrelated CC, checks the status file the menu bar app reads,
+// then stops the bridge and expects a final OFF and the status file gone.
 #include <CoreFoundation/CoreFoundation.h>
 #include <CoreMIDI/CoreMIDI.h>
 #include <signal.h>
@@ -45,7 +46,9 @@ static int waitFor(int n, double secs) {
 }
 
 int main(int argc, char **argv) {
-    pid_t pid; char *args[] = {argv[1], "--source", "LCBTEST-SRC", "--dest", "LCBTEST,DST", NULL};
+    const char *statusFile = "/tmp/wing-lamp-bridge-test-status.json";
+    unlink(statusFile);
+    pid_t pid; char *args[] = {argv[1], "--source", "LCBTEST-SRC", "--dest", "LCBTEST,DST", "--status", (char *)statusFile, NULL};
     if (posix_spawn(&pid, argv[1], NULL, NULL, args, environ)) { puts("FAIL: cannot start bridge"); return 1; }
     sleep(1);
 
@@ -80,9 +83,16 @@ int main(int argc, char **argv) {
     }
     CFRunLoopRunInMode(kCFRunLoopDefaultMode, 0.3, false);
     pthread_mutex_lock(&mu);
-    unsigned char wantReply[] = {0xF0, 0x7D, 0x4C, 0x43, 0x02, 0x2A, 0x01, 0x01, 0x01, 0xF7};
+    unsigned char wantReply[] = {0xF0, 0x7D, 0x4C, 0x43, 0x02, 0x2A, 0x01, 0x01, 0x02, 0xF7};
     int pong = nReply == 10 && !memcmp(reply, wantReply, 10) && nGot == 0;
     pthread_mutex_unlock(&mu);
+
+    // Status file: rewritten every 2 s, so wait for one write after the lamp OFF.
+    CFRunLoopRunInMode(kCFRunLoopDefaultMode, 2.5, false);
+    char js[2048] = ""; FILE *sf = fopen(statusFile, "r");
+    if (sf) { size_t k = fread(js, 1, sizeof js - 1, sf); js[k] = 0; fclose(sf); }
+    int status = strstr(js, "\"version\":\"1.2\"") && strstr(js, "\"wingSeen\":true") && strstr(js, "\"wingName\":\"LCBTEST DST\"")
+        && strstr(js, "\"networkInputs\":1") && strstr(js, "\"lastLamp\":0,") && strstr(js, "\"lampCommands\":2,") && !strstr(js, "\"lastHeard\":0,");
 
     kill(pid, SIGTERM);
     int ok2 = waitFor(3, 2);
@@ -90,10 +100,14 @@ int main(int argc, char **argv) {
     int off = ok2 && got[0] == 0xB5 && got[1] == 0x10 && got[2] == 0x00;
     pthread_mutex_unlock(&mu);
     int st; waitpid(pid, &st, 0);
+    int gone = access(statusFile, F_OK) != 0;
 
     printf("%s: picked up ports added after start, forwarded only lamp ON/OFF (running status, other CCs and realtime filtered)\n", exact ? "PASS" : "FAIL");
-    printf("%s: answered the connection-test ping (WING seen, v1.1) and sent nothing to the WING\n", pong ? "PASS" : "FAIL");
+    printf("%s: answered the connection-test ping (WING seen, v1.2) and sent nothing to the WING\n", pong ? "PASS" : "FAIL");
+    printf("%s: status file shows v1.2, WING seen, one network input, last lamp OFF, 2 lamp commands\n", status ? "PASS" : "FAIL");
+    if (!status) printf("  status file was: %s\n", js);
     printf("%s: sent lamp OFF on stop\n", off ? "PASS" : "FAIL");
+    printf("%s: removed the status file on stop\n", gone ? "PASS" : "FAIL");
     MIDIEndpointDispose(src); MIDIEndpointDispose(dst); MIDIEndpointDispose(back); MIDIClientDispose(c);
-    return exact && pong && off ? 0 : 1;
+    return exact && pong && status && off && gone ? 0 : 1;
 }
