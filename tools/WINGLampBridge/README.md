@@ -67,7 +67,7 @@ off** while it isn't on. Click that line to open Users & Groups.
 is one line in Terminal on the audio MacBook. It downloads the zip, puts the app in
 Applications and opens it, and macOS doesn't ask about it:
 
-    curl -L -o ~/Desktop/BridgeConnector.zip https://github.com/Shanetabr/LiveCue/releases/latest/download/BridgeConnector.zip && cd ~/Desktop && unzip -o BridgeConnector.zip && rm -rf "/Applications/Bridge Connector.app" && mv "BridgeConnector/Bridge Connector.app" /Applications/ && open "/Applications/Bridge Connector.app"
+    curl -L -o ~/Desktop/BridgeConnector.zip https://github.com/Shanetabr/LiveCue/releases/latest/download/BridgeConnector.zip && cd ~/Desktop && unzip -o BridgeConnector.zip && { pkill -f "Bridge Connector.app/Contents/MacOS"; true; } && rm -rf "/Applications/Bridge Connector.app" && mv "BridgeConnector/Bridge Connector.app" /Applications/ && open "/Applications/Bridge Connector.app"
 
 Or build it on any Mac with Xcode's command line tools:
 
