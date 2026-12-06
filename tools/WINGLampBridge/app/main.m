@@ -1,4 +1,4 @@
-// WING Lamp Bridge menu bar app, for the audio MacBook.
+// Bridge Connector (WING Lamp Bridge) menu bar app, for the audio MacBook.
 // A switch and status lights for the wing-lamp-bridge LaunchAgent. The agent does the
 // forwarding and restarts itself; this app only installs it, turns it on and off, and shows
 // what it reads from the bridge's status.json.
@@ -119,7 +119,7 @@ static NSString *const kLabelBase = @"com.livecue.winglampbridge";
 
 - (void)uninstall:(id)sender {
     NSAlert *a = [NSAlert new];
-    a.messageText = @"Remove WING Lamp Bridge from this Mac?";
+    a.messageText = @"Remove Bridge Connector from this Mac?";
     a.informativeText = @"The bridge stops (lamp OFF is sent) and won't start at login. The log is kept. Drag the app to the Trash afterwards.";
     [a addButtonWithTitle:@"Remove"]; [a addButtonWithTitle:@"Cancel"];
     [NSApp activateIgnoringOtherApps:YES];
@@ -179,10 +179,10 @@ static NSString *clock_(long t) {
     NSDictionary *s = [self status];
     BOOL healthy = s && [s[@"wingSeen"] boolValue] && [s[@"networkInputs"] intValue] > 0;
     NSString *name = !s ? @"lightbulb.slash" : healthy ? @"lightbulb.fill" : @"exclamationmark.triangle";
-    NSImage *img = [NSImage imageWithSystemSymbolName:name accessibilityDescription:@"WING Lamp Bridge"];
+    NSImage *img = [NSImage imageWithSystemSymbolName:name accessibilityDescription:@"Bridge Connector"];
     img.template = YES;
     self.item.button.image = img;
-    self.item.button.toolTip = !s ? @"WING Lamp Bridge is off" : healthy ? @"WING Lamp Bridge is on" : @"WING Lamp Bridge is on, but something is missing";
+    self.item.button.toolTip = !s ? @"Bridge Connector is off" : healthy ? @"Bridge Connector is on" : @"Bridge Connector is on, but something is missing";
 }
 
 - (void)menuNeedsUpdate:(NSMenu *)menu {
@@ -190,7 +190,7 @@ static NSString *clock_(long t) {
     BOOL loaded = [self bridgeLoaded];
     NSDictionary *s = [self status];
     self.toggle.state = loaded ? NSControlStateValueOn : NSControlStateValueOff;
-    self.headLabel.stringValue = s ? [NSString stringWithFormat:@"WING Lamp Bridge %@", s[@"version"]] : @"WING Lamp Bridge";
+    self.headLabel.stringValue = s ? [NSString stringWithFormat:@"Bridge Connector %@", s[@"version"]] : @"Bridge Connector";
     NSMenuItem *head = [NSMenuItem new]; head.view = self.headView; [menu addItem:head];
 
     if (!loaded) {
@@ -265,19 +265,19 @@ static NSString *clock_(long t) {
 #pragma mark Launch
 
 - (void)fail:(NSString *)msg {
-    NSAlert *a = [NSAlert new]; a.messageText = @"WING Lamp Bridge"; a.informativeText = msg;
+    NSAlert *a = [NSAlert new]; a.messageText = @"Bridge Connector"; a.informativeText = msg;
     [NSApp activateIgnoringOtherApps:YES]; [a runModal]; [NSApp terminate:nil];
 }
 
 - (void)applicationDidFinishLaunching:(NSNotification *)n {
     [self setUpPaths];
     if ([NSBundle.mainBundle.bundlePath containsString:@"/AppTranslocation/"])
-        { [self fail:@"Move WING Lamp Bridge to the Applications folder first, then open it from there."]; return; }
+        { [self fail:@"Move Bridge Connector to the Applications folder first, then open it from there."]; return; }
     NSString *err = [self install];
     if (err) { [self fail:err]; return; }
 
     NSView *v = [[NSView alloc] initWithFrame:NSMakeRect(0, 0, 300, 34)];
-    self.headLabel = [NSTextField labelWithString:@"WING Lamp Bridge"];
+    self.headLabel = [NSTextField labelWithString:@"Bridge Connector"];
     self.headLabel.font = [NSFont boldSystemFontOfSize:13];
     self.headLabel.frame = NSMakeRect(14, 8, 220, 18);
     self.toggle = [NSSwitch new];

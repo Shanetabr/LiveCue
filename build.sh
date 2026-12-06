@@ -21,7 +21,7 @@ fi
 
 # Bundle the audio-MacBook bridge installer (Connection → Get Bridge Installer).
 sh tools/WINGLampBridge/build.sh >/dev/null
-cp tools/WINGLampBridge/dist/WINGLampBridge.zip "$APP/Contents/Resources/WINGLampBridge.zip"
+cp tools/WINGLampBridge/dist/BridgeConnector.zip "$APP/Contents/Resources/BridgeConnector.zip"
 
 xattr -cr "$APP"
 codesign --force --sign - --entitlements LiveCue.entitlements "$APP"

@@ -1,5 +1,17 @@
 # Update log
 
+## 1.5.0 (Dec 6, 2026)
+
+**Bridge Connector 1.0.0 for the audio MacBook** (replaces WING Lamp Bridge).
+- A menu bar app with an on/off switch. The lamp icon shows the state: filled when on and working, a warning when the stage Mac or the WING is missing, and a slashed bulb when off.
+- The menu shows a light for the stage Mac (heard in the last 30 s) and one for WING Port 4, the last lamp cue, **Flash lamp for 3 seconds**, **Open log**, and **Uninstall**.
+- Always on: the bridge starts at every login and restarts itself if it stops. Switching it off sends lamp OFF, and it comes back on at the next login.
+- Warns when automatic login is off, since the bridge can only start on boot with nobody there if it's on.
+- Install by opening the app once. It replaces WING Lamp Bridge 1.0 or 1.1. The `.command` installer is gone.
+
+**LiveCue**
+- Connection → **Get Bridge Connector for the Audio MacBook** saves `BridgeConnector.zip`. The Test Connection and Status window messages use the new name.
+
 ## 1.4.2 (Nov 21, 2026)
 
 **Input gain per channel.**

@@ -1,4 +1,6 @@
-# WING Lamp Bridge
+# Bridge Connector
+
+Formerly WING Lamp Bridge. Version 1.0.0 ships with LiveCue 1.5.
 
 For the **audio MacBook** (the one plugged into the WING by USB). It listens on
 the network MIDI session from the stage Mac and forwards **only** channel 6
@@ -6,7 +8,7 @@ CC16 (the lamp, `B5 10 xx`) to **WING Port 4**. If the WING is unplugged or
 the network session drops, it waits and reconnects by itself. When it stops,
 it sends lamp OFF.
 
-Version 1.2 comes as a menu bar app, **WING Lamp Bridge.app**. A lamp icon
+It comes as a menu bar app, **Bridge Connector.app**. A lamp icon
 in the menu bar shows its state:
 
 - **Filled bulb**: on, and it sees both the network session and WING Port 4.
@@ -29,12 +31,12 @@ Works on macOS 11 and later, Intel and Apple Silicon.
 
 ## Install on the audio MacBook
 
-1. Unzip `WINGLampBridge.zip`.
-2. Drag **WING Lamp Bridge.app** into **Applications**.
+1. Unzip `BridgeConnector.zip`.
+2. Drag **Bridge Connector.app** into **Applications**.
 3. In Applications, right-click it and choose **Open**. If macOS asks
    whether you're sure, click **Open** again. This happens only the first time.
 4. The lamp icon appears in the menu bar. That's it. Opening the app installed
-   the bridge, replaced any older one (1.0 or 1.1) and started it. From now on
+   the bridge, replaced any older WING Lamp Bridge (1.0 or 1.1) and started it. From now on
    both open by themselves at login.
 5. In Audio MIDI Setup → Network, set **both** Live routings to blank.
    Otherwise the lamp could be sent twice.
@@ -52,9 +54,16 @@ off** while it isn't on. Click that line to open Users & Groups.
 
 ## Getting the zip there
 
-Build it on any Mac with Xcode's command line tools:
+**Download:** [BridgeConnector.zip](https://github.com/Shanetabr/LiveCue/releases/download/v1.5.0/BridgeConnector.zip)
+([release page](https://github.com/Shanetabr/LiveCue/releases/tag/v1.5.0)). The quickest way
+is one line in Terminal on the audio MacBook. It downloads the zip, puts the app in
+Applications and opens it, and macOS doesn't ask about it:
 
-    sh tools/WINGLampBridge/build.sh     # -> tools/WINGLampBridge/dist/WINGLampBridge.zip
+    curl -L -o ~/Desktop/BridgeConnector.zip https://github.com/Shanetabr/LiveCue/releases/download/v1.5.0/BridgeConnector.zip && cd ~/Desktop && unzip -o BridgeConnector.zip && rm -rf "/Applications/Bridge Connector.app" && mv "BridgeConnector/Bridge Connector.app" /Applications/ && open "/Applications/Bridge Connector.app"
+
+Or build it on any Mac with Xcode's command line tools:
+
+    sh tools/WINGLampBridge/build.sh     # -> tools/WINGLampBridge/dist/BridgeConnector.zip
 
 LiveCue also carries it: **Connection → Get Bridge Installer for the Audio
 MacBook** saves the zip to Downloads (after LiveCue is rebuilt with `build.sh`).
@@ -64,13 +73,13 @@ Copy it with a USB stick, AirDrop, email, or over the Ethernet cable:
     # stage Mac
     python3 -m http.server 8765 --bind <stage-mac-ip> --directory tools/WINGLampBridge/dist
     # audio MacBook (Terminal)
-    curl -o ~/Desktop/WINGLampBridge.zip http://<stage-mac-ip>:8765/WINGLampBridge.zip
+    curl -o ~/Desktop/BridgeConnector.zip http://<stage-mac-ip>:8765/BridgeConnector.zip
 
 `curl` doesn't mark the file as downloaded, so macOS won't ask about it.
 
-The older 1.1 (installed with a `.command` script) is still on the
+The older WING Lamp Bridge 1.1 (installed with a `.command` script) is still on its
 [release page](https://github.com/Shanetabr/LiveCue/releases/tag/wing-lamp-bridge-v1.1.0).
-Opening the 1.2 app replaces it.
+Opening Bridge Connector replaces it.
 
 ## Connection test
 
@@ -120,5 +129,5 @@ With virtual MIDI ports (no console needed):
 To try the app without touching a real install, run it with a scratch folder.
 It uses `.test` labels and virtual port names, prints its menu and quits:
 
-    WLB_TEST_ROOT=/tmp/wlb "tools/WINGLampBridge/dist/WINGLampBridge/WING Lamp Bridge.app/Contents/MacOS/WING Lamp Bridge" --dump-menu
+    WLB_TEST_ROOT=/tmp/wlb "tools/WINGLampBridge/dist/BridgeConnector/Bridge Connector.app/Contents/MacOS/Bridge Connector" --dump-menu
     launchctl bootout gui/$UID/com.livecue.winglampbridge.test   # afterwards

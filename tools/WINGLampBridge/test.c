@@ -83,7 +83,7 @@ int main(int argc, char **argv) {
     }
     CFRunLoopRunInMode(kCFRunLoopDefaultMode, 0.3, false);
     pthread_mutex_lock(&mu);
-    unsigned char wantReply[] = {0xF0, 0x7D, 0x4C, 0x43, 0x02, 0x2A, 0x01, 0x01, 0x02, 0xF7};
+    unsigned char wantReply[] = {0xF0, 0x7D, 0x4C, 0x43, 0x02, 0x2A, 0x01, 0x01, 0x00, 0xF7};
     int pong = nReply == 10 && !memcmp(reply, wantReply, 10) && nGot == 0;
     pthread_mutex_unlock(&mu);
 
@@ -91,7 +91,7 @@ int main(int argc, char **argv) {
     CFRunLoopRunInMode(kCFRunLoopDefaultMode, 2.5, false);
     char js[2048] = ""; FILE *sf = fopen(statusFile, "r");
     if (sf) { size_t k = fread(js, 1, sizeof js - 1, sf); js[k] = 0; fclose(sf); }
-    int status = strstr(js, "\"version\":\"1.2\"") && strstr(js, "\"wingSeen\":true") && strstr(js, "\"wingName\":\"LCBTEST DST\"")
+    int status = strstr(js, "\"version\":\"1.0.0\"") && strstr(js, "\"wingSeen\":true") && strstr(js, "\"wingName\":\"LCBTEST DST\"")
         && strstr(js, "\"networkInputs\":1") && strstr(js, "\"lastLamp\":0,") && strstr(js, "\"lampCommands\":2,") && !strstr(js, "\"lastHeard\":0,");
 
     kill(pid, SIGTERM);
@@ -103,8 +103,8 @@ int main(int argc, char **argv) {
     int gone = access(statusFile, F_OK) != 0;
 
     printf("%s: picked up ports added after start, forwarded only lamp ON/OFF (running status, other CCs and realtime filtered)\n", exact ? "PASS" : "FAIL");
-    printf("%s: answered the connection-test ping (WING seen, v1.2) and sent nothing to the WING\n", pong ? "PASS" : "FAIL");
-    printf("%s: status file shows v1.2, WING seen, one network input, last lamp OFF, 2 lamp commands\n", status ? "PASS" : "FAIL");
+    printf("%s: answered the connection-test ping (WING seen, version 1.0) and sent nothing to the WING\n", pong ? "PASS" : "FAIL");
+    printf("%s: status file shows 1.0.0, WING seen, one network input, last lamp OFF, 2 lamp commands\n", status ? "PASS" : "FAIL");
     if (!status) printf("  status file was: %s\n", js);
     printf("%s: sent lamp OFF on stop\n", off ? "PASS" : "FAIL");
     printf("%s: removed the status file on stop\n", gone ? "PASS" : "FAIL");

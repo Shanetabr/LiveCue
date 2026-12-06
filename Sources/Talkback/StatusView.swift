@@ -97,14 +97,14 @@ struct StatusView: View {
     private func bridgeRow(now: Date) -> some View {
         let midi = model.midiEngine
         if let reply = midi.lastBridgeReply, now.timeIntervalSince(reply.at) < 25 {
-            row(mint, "Audio MacBook bridge", "Online. WING Lamp Bridge \(reply.version), answered \(ago(reply.at, now)) in \(reply.roundTripMs) ms.")
+            row(mint, "Audio MacBook bridge", "Online. Bridge Connector \(reply.version), answered \(ago(reply.at, now)) in \(reply.roundTripMs) ms.")
             row(reply.wingFound ? mint : red, "WING", reply.wingFound ? "Plugged into the audio MacBook (WING Port 4)." : "The bridge can't see WING Port 4. Check the USB cable and that the WING is on.")
         } else if let reply = midi.lastBridgeReply {
             row(red, "Audio MacBook bridge", "Not answering. Last answer \(ago(reply.at, now)). Check the cable and that the audio MacBook is on.")
         } else {
             row(amber, "Audio MacBook bridge", midi.bridgePingsSent == 0
                 ? "Checking…"
-                : "Hasn't answered. It needs WING Lamp Bridge 1.1 or newer on the audio MacBook (1.0 works but can't answer).")
+                : "Hasn't answered. It needs Bridge Connector (or WING Lamp Bridge 1.1 or newer) on the audio MacBook. The old WING Lamp Bridge 1.0 works but can't answer.")
         }
     }
 

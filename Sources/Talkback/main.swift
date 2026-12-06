@@ -20,7 +20,7 @@ struct LiveCueApp: App {
                 OpenStatusButton(model: model, title: "Status Window")
                     .keyboardShortcut("i", modifiers: [.command])
                 Divider()
-                Button("Get Bridge Installer for the Audio MacBook") {
+                Button("Get Bridge Connector for the Audio MacBook") {
                     model.connectionTest.perform(.getBridgeInstaller)
                 }
             }

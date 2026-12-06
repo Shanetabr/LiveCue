@@ -201,7 +201,7 @@ code{font-size:14px;overflow-wrap:anywhere;background:var(--panel);padding:1px 5
     <p>A small lamp icon in the menu bar. Click it, flip the switch. The icon is filled when the bridge is on and hollow when it's off, so you can see the state from across the desk.</p>
     <div class="pc">
      <div><h4>Pros</h4><ul><li>The working bridge stays the engine, so it still restarts itself and still sends lamp OFF when it stops</li><li>State is always visible, with no window to lose behind other apps</li><li>Shows the stage Mac and the WING as separate lights, so you can tell which side is down</li><li>Flash test is one click. No Terminal and no <code>.command</code> files</li></ul></div>
-     <div><h4>Cons</h4><ul><li>Two pieces to install and update together (the app and the agent)</li><li>Bridge needs a small 1.2 update to write its status for the app to read</li><li>Unsigned, so the first open needs right-click → Open</li><li>Monterey has no SwiftUI menu bar API, so it's built with AppKit</li></ul></div>
+     <div><h4>Cons</h4><ul><li>Two pieces to install and update together (the app and the agent)</li><li>Bridge needs a small update to write its status for the app to read</li><li>Unsigned, so the first open needs right-click → Open</li><li>Monterey has no SwiftUI menu bar API, so it's built with AppKit</li></ul></div>
     </div>
     <p class="how">How it works: the switch runs <code>launchctl bootstrap</code> / <code>bootout</code> on the existing agent. The status lights come from a small file the bridge rewrites every couple of seconds.</p>
    </div>
@@ -300,10 +300,10 @@ code{font-size:14px;overflow-wrap:anywhere;background:var(--panel);padding:1px 5
 <section class="band" id="plan">
  <div class="wrap cols">
   <div>
-   <h2>Option A is chosen and built as bridge 1.2</h2>
+   <h2>Option A is chosen and shipped as Bridge Connector 1.0.0</h2>
    <ol class="steps">
-    <li class="or"><b>Bridge 1.2:</b> write <code>status.json</code> next to the binary every 2 s (stage Mac seen, WING seen, last lamp value and time, counts). Everything else stays the same.</li>
-    <li class="or"><b>Menu bar app:</b> AppKit <code>NSStatusItem</code>, universal binary, macOS 11 minimum. The switch calls <code>launchctl</code>; the lights read the status file.</li>
+    <li class="or"><b>Bridge Connector 1.0.0:</b> write <code>status.json</code> next to the binary every 2 s (stage Mac seen, WING seen, last lamp value and time, counts). Everything else stays the same.</li>
+    <li class="or"><b>Menu bar app (Bridge Connector.app):</b> AppKit <code>NSStatusItem</code>, universal binary, macOS 11 minimum. The switch calls <code>launchctl</code>; the lights read the status file.</li>
     <li><b>One installer:</b> the zip carries the app plus the agent. Opening the app the first time installs the agent, replacing the <code>.command</code> scripts.</li>
     <li><b>Test without the console:</b> extend <code>tools/WINGLampBridge/test.sh</code> with virtual ports, toggle on and off, and check that lamp OFF is sent.</li>
     <li><b>Test at church:</b> toggle from the audio MacBook during a cue loop, reboot, and confirm it comes back in the state it was left in.</li>
@@ -328,7 +328,7 @@ code{font-size:14px;overflow-wrap:anywhere;background:var(--panel);padding:1px 5
   ["Restarts if it crashes","Yes (agent)","No","Yes (agent)","Yes (agent)"],
   ["Survives a reboot","Your choice","Only via Login Items","As left","Always running"],
   ["Works without the network","Yes","Yes","Yes","No"],
-  ["Changes to the bridge","1.2: status file","Replaced by the app","None","1.2: arm/disarm"],
+  ["Changes to the bridge","Status file","Replaced by the app","None","Arm/disarm"],
   ["Changes to LiveCue","None","None","None","New switch + release"],
   ["Rough effort","~1 day","~1 day","~1 hour","~1.5 days"]
  ];

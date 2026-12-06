@@ -125,7 +125,7 @@ final class ConnectionTest {
         var reply = await midi.pingBridge()
         if reply == nil { reply = await midi.pingBridge() }
         if let reply {
-            set("bridge", .passed, "WING Lamp Bridge \(reply.version) answered in \(reply.roundTripMs) ms.")
+            set("bridge", .passed, "Bridge Connector \(reply.version) answered in \(reply.roundTripMs) ms.")
             if reply.wingFound {
                 set("wing", .passed, "The bridge can see WING Port 4.")
             } else {
@@ -135,7 +135,7 @@ final class ConnectionTest {
                 return
             }
         } else {
-            set("bridge", .failed, "No answer from the audio MacBook. Check that it's on and logged in, connected to this Mac in Audio MIDI Setup → Network, and running WING Lamp Bridge 1.1 or newer. Version 1.0 can still flash the lamp but can't answer this test, so the lamp is tried anyway.", fix: .getBridgeInstaller)
+            set("bridge", .failed, "No answer from the audio MacBook. Check that it's on and logged in, connected to this Mac in Audio MIDI Setup → Network, and running Bridge Connector (WING Lamp Bridge 1.1 or newer). The old WING Lamp Bridge 1.0 can still flash the lamp but can't answer this test, so the lamp is tried anyway.", fix: .getBridgeInstaller)
             set("wing", .skipped, "Unknown without an answer from the bridge.")
         }
 
@@ -166,7 +166,7 @@ final class ConnectionTest {
             let bridgeOK = steps.first { $0.id == "bridge" }?.state == .passed
             set("lamp", .failed, bridgeOK
                 ? "The bridge got the message but the lamp didn't flash. On the WING, check Setup → MIDI → Custom Controls is set to USB, and Layer 2, encoder 1 is set to Lamp Brightness. On the audio MacBook, click the lamp icon in the menu bar and choose Flash lamp for 3 seconds."
-                : "The lamp didn't flash and the bridge didn't answer. Install WING Lamp Bridge 1.2 on the audio MacBook, then test again.",
+                : "The lamp didn't flash and the bridge didn't answer. Install Bridge Connector on the audio MacBook, then test again.",
                 fix: bridgeOK ? nil : .getBridgeInstaller)
         }
     }
@@ -183,16 +183,16 @@ final class ConnectionTest {
     /// Copies the bridge installer bundled inside LiveCue to Downloads and shows it in
     /// Finder, ready for AirDrop or a USB stick to the audio MacBook.
     static func saveBridgeInstaller() -> String {
-        guard let source = Bundle.main.url(forResource: "WINGLampBridge", withExtension: "zip") else {
+        guard let source = Bundle.main.url(forResource: "BridgeConnector", withExtension: "zip") else {
             return "This copy of LiveCue doesn't include the bridge installer. Build LiveCue with build.sh."
         }
         let downloads = FileManager.default.urls(for: .downloadsDirectory, in: .userDomainMask)[0]
-        let target = downloads.appendingPathComponent("WINGLampBridge.zip")
+        let target = downloads.appendingPathComponent("BridgeConnector.zip")
         do {
             if FileManager.default.fileExists(atPath: target.path) { try FileManager.default.removeItem(at: target) }
             try FileManager.default.copyItem(at: source, to: target)
             NSWorkspace.shared.activateFileViewerSelecting([target])
-            return "Saved WINGLampBridge.zip to Downloads. AirDrop it or copy it to the audio MacBook, unzip it, drag WING Lamp Bridge to Applications, then right-click it and choose Open."
+            return "Saved BridgeConnector.zip to Downloads. AirDrop it or copy it to the audio MacBook, unzip it, drag Bridge Connector to Applications, then right-click it and choose Open."
         } catch {
             return "Couldn't save the installer: \(error.localizedDescription)"
         }

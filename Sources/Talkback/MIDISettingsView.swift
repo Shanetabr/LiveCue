@@ -213,7 +213,7 @@ struct MIDISettingsView: View {
                         .font(.caption).foregroundStyle(.secondary)
                     Toggle("Bridge incoming network MIDI to the selected WING USB output", isOn: Bindable(midi).bridgeNetworkToUSB)
                         .disabled(!midi.usbOutputs.contains(where: { $0.id == midi.selectedUSBOutput }))
-                    Text("Only when LiveCue runs on the Mac plugged into the WING. A separate audio Mac uses WING Lamp Bridge instead. Keep Audio MIDI Setup's Live routings blank while any bridge is on.")
+                    Text("Only when LiveCue runs on the Mac plugged into the WING. A separate audio Mac uses Bridge Connector instead. Keep Audio MIDI Setup's Live routings blank while any bridge is on.")
                         .font(.caption).foregroundStyle(.secondary)
                     Text("Received: \(midi.receivedNetworkMessages) • Forwarded to USB: \(midi.forwardedMessages) • Sent: \(midi.sentMessageCount)")
                         .font(.system(size: 11, design: .monospaced))
@@ -227,7 +227,7 @@ struct MIDISettingsView: View {
                         Spacer()
                     }
                     Text(model.connectionTest.installerMessage
-                         ?? "Saves WINGLampBridge.zip to Downloads, ready to copy to the audio Mac.")
+                         ?? "Saves BridgeConnector.zip to Downloads, ready to copy to the audio Mac.")
                         .font(.caption).foregroundStyle(.secondary)
                 }
 
@@ -257,7 +257,7 @@ struct MIDISettingsView: View {
                         Button("MSC GO cue 1") { midi.sendMSC(deviceID: 1, commandFormat: 0x01, command: 0x01, cueNumber: "1") }
                         Spacer()
                     }
-                    Text("Sends to the output chosen in Send to. The WING Lamp Bridge ignores these; they're for QLab or a lighting desk.")
+                    Text("Sends to the output chosen in Send to. Bridge Connector ignores these; they're for QLab or a lighting desk.")
                         .font(.caption).foregroundStyle(.secondary)
                 }
             }
