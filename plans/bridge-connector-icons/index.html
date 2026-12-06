@@ -1,0 +1,120 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Bridge Connector Icons</title>
+<style>
+/* VOICE everyday product review: four minimal icons to pick from
+   IDEA an App Store product sheet: icons on a quiet stage, real menu bars under each
+   PICTURE one mark (a bridge arch whose arcs become Wi-Fi waves) in four colourways, then the menu bar glyph in on / check / off
+   COLOUR neutral stage; each icon is one flat colour plus white or black, one orange accent at most
+   TYPE system UI font, like macOS itself
+   LAYOUT 2x2 grid of cards on laptop, one column on phone */
+:root{color-scheme:light dark;--bg:light-dark(#ececef,#141416);--card:light-dark(#fbfbfc,#1d1d20);--ink:light-dark(#111,#f2f2f4);--soft:light-dark(#5d5d64,#a1a1a8);--rule:light-dark(#d9d9de,#2c2c31)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 -apple-system,"SF Pro Text",system-ui,sans-serif;overflow-x:clip}
+main{max-width:1180px;margin:0 auto;padding:clamp(24px,4vw,48px) max(4vw,16px)}
+h1{font-size:clamp(30px,4vw,44px);line-height:1.05;letter-spacing:-.02em;margin:0 0 8px;font-weight:700}
+.lede{color:var(--soft);margin:0 0 28px;max-width:62ch}
+.grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:20px}
+.card{background:var(--card);border:1px solid var(--rule);border-radius:22px;padding:24px;display:grid;grid-template-columns:minmax(0,200px) minmax(0,1fr);gap:8px 24px;align-items:center}
+.icon{width:100%;aspect-ratio:1;display:block}
+h2{font-size:22px;margin:0 0 4px;letter-spacing:-.01em}
+.card p{margin:0 0 6px;color:var(--soft);font-size:15px}
+.sizes{display:flex;align-items:flex-end;gap:14px;margin-top:12px}
+.sizes svg{display:block}
+.bars{grid-column:1/-1;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin-top:8px}
+.bar{display:flex;align-items:center;justify-content:space-around;height:56px;border-radius:12px;padding:0 10px}
+.bar.d{background:#1e1e20;color:#fff}.bar.l{background:#e9e9ec;color:#111;box-shadow:inset 0 0 0 1px #0000000f}
+.st{flex:none;display:grid;justify-items:center;gap:2px;font-size:11px;opacity:.8}
+.st svg{width:36px;height:36px;display:block}
+.legend{display:flex;flex-wrap:wrap;gap:18px;margin:22px 0 0;color:var(--soft);font-size:14px}
+.legend i{display:inline-block;width:10px;height:10px;border-radius:50%;margin-right:6px;vertical-align:0}
+@media(max-width:900px){.grid{grid-template-columns:minmax(0,1fr)}}
+@media(max-width:520px){.card{grid-template-columns:minmax(0,1fr)}.icon{max-width:220px;margin:0 auto}.bars{grid-template-columns:minmax(0,1fr)}}
+</style>
+</head>
+<body>
+<main>
+<h1>Bridge Connector icons, minimal</h1>
+<p class="lede">One mark: a bridge arch on its deck, with two more arcs above it, so the bridge turns into a Wi-Fi symbol. Four flat colourways. The menu bar uses the same mark with a status dot.</p>
+<div class="grid" id="grid"></div>
+<div class="legend"><span><i style="background:#34c759"></i>On and working</span><span><i style="background:#ff9f0a"></i>On, but the stage Mac or WING is missing</span><span><i style="background:#8e8e93"></i>Off (slashed)</span></div>
+</main>
+
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+<defs>
+<symbol id="mark" viewBox="0 0 1024 1024" fill="none" stroke-linecap="round">
+<path d="M262 690H762" stroke="var(--deck,currentColor)" stroke-width="46"/>
+<path d="M362 690A150 150 0 0 1 662 690" stroke="var(--arch,currentColor)" stroke-width="46"/>
+<path d="M324.3 532.5A245 245 0 0 1 699.7 532.5" stroke="var(--w1,currentColor)" stroke-width="46"/>
+<path d="M251.5 471.5A340 340 0 0 1 772.5 471.5" stroke="var(--w2,currentColor)" stroke-width="46"/>
+</symbol>
+<symbol id="glyph" viewBox="0 0 22 22" fill="none" stroke="currentColor" stroke-linecap="round" stroke-width="1.8">
+<path d="M3.5 17h15"/><path d="M6.8 17A4.2 4.2 0 0 1 15.2 17"/><path d="M5.2 12.4A7.6 7.6 0 0 1 16.8 12.4"/><path d="M2.7 10.1A10.9 10.9 0 0 1 19.3 10.1"/>
+</symbol>
+</defs>
+</svg>
+
+<script>
+{
+const ns = 'http://www.w3.org/2000/svg';
+const el = (tag, attrs, parent) => { const e = document.createElementNS(ns, tag); for (const k in attrs) e.setAttribute(k, attrs[k]); if (parent) parent.appendChild(e); return e; };
+
+const looks = [
+  {name: 'A. Midnight', text: 'Deep navy tile, white mark, the top wave in orange. Calm, and the orange ties back to the WING lamp.',
+   bg: ['#14234f', '#0b1430'], ink: '#ffffff', vars: {'--w2': '#ff7a2f'}, edge: '#ffffff'},
+  {name: 'B. Paper', text: 'White tile, black mark, one orange wave. Looks at home next to Apple\'s own utilities.',
+   bg: ['#ffffff', '#eceef2'], ink: '#111316', vars: {'--w2': '#ff5a1f'}, edge: '#000000'},
+  {name: 'C. Signal orange', text: 'Solid orange tile with a white mark. The loudest of the four, easy to find in a crowded Applications folder.',
+   bg: ['#ff6b2c', '#e8481a'], ink: '#ffffff', vars: {}, edge: '#ffffff'},
+  {name: 'D. Graphite', text: 'Near-black tile, white mark, the arch picked out in green like a "running" light.',
+   bg: ['#2a2c31', '#121316'], ink: '#ffffff', vars: {'--arch': '#34d27a'}, edge: '#ffffff'}
+];
+
+const icon = (look, size, idx, cls) => {
+  const s = el('svg', {viewBox: '0 0 1024 1024', width: size, height: size});
+  if (cls) s.setAttribute('class', cls);
+  const gid = 'bg' + idx + '-' + size;
+  const d = el('defs', {}, s);
+  const lg = el('linearGradient', {id: gid, x1: 0, y1: 0, x2: 0, y2: 1}, d);
+  el('stop', {offset: 0, 'stop-color': look.bg[0]}, lg); el('stop', {offset: 1, 'stop-color': look.bg[1]}, lg);
+  const f = el('filter', {id: 'sh' + gid, x: '-20%', y: '-20%', width: '140%', height: '150%'}, d);
+  el('feDropShadow', {dx: 0, dy: 14, stdDeviation: 18, 'flood-opacity': .25}, f);
+  el('rect', {x: 100, y: 100, width: 824, height: 824, rx: 185, fill: 'url(#' + gid + ')', filter: 'url(#sh' + gid + ')'}, s);
+  el('rect', {x: 101, y: 101, width: 822, height: 822, rx: 184, fill: 'none', stroke: look.edge, 'stroke-opacity': .1, 'stroke-width': 2}, s);
+  const u = el('use', {href: '#mark', x: 0, y: 0, width: 1024, height: 1024, color: look.ink}, s);
+  u.setAttribute('style', Object.entries(look.vars).map(([k, v]) => k + ':' + v).join(';'));
+  return s;
+};
+
+const grid = document.getElementById('grid');
+const states = [['on', '#34c759'], ['check', '#ff9f0a'], ['off', null]];
+looks.forEach((look, i) => {
+  const card = document.createElement('section'); card.className = 'card'; grid.appendChild(card);
+  card.appendChild(icon(look, 200, i, 'icon'));
+  const info = document.createElement('div'); card.appendChild(info);
+  const h = document.createElement('h2'); h.textContent = look.name; info.appendChild(h);
+  const p = document.createElement('p'); p.textContent = look.text; info.appendChild(p);
+  const sizes = document.createElement('div'); sizes.className = 'sizes'; info.appendChild(sizes);
+  for (const sz of [64, 32, 16]) sizes.appendChild(icon(look, sz, i));
+  const bars = document.createElement('div'); bars.className = 'bars'; card.appendChild(bars);
+  for (const mode of ['d', 'l']) {
+    const bar = document.createElement('div'); bar.className = 'bar ' + mode; bars.appendChild(bar);
+    const ground = mode === 'd' ? '#1e1e20' : '#e9e9ec';
+    for (const [label, dot] of states) {
+      const w = document.createElement('div'); w.className = 'st'; bar.appendChild(w);
+      const svg = el('svg', {viewBox: '0 0 22 22'}, w);
+      el('use', {href: '#glyph', opacity: dot ? 1 : .45}, svg);
+      if (dot) el('circle', {cx: 18.3, cy: 17.6, r: 3.2, fill: dot, stroke: ground, 'stroke-width': 1.5}, svg);
+      else el('path', {d: 'M3.5 3.5L18.5 18.5', stroke: 'currentColor', 'stroke-width': 1.8, 'stroke-linecap': 'round'}, svg);
+      const t = document.createElement('span'); t.textContent = label; w.appendChild(t);
+    }
+  }
+});
+}
+</script>
+</body>
+</html>

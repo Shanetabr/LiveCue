@@ -158,7 +158,7 @@ three seconds. Console and receiving-Mac setup is in
 a menu bar app with an on/off switch and status lights. The bridge starts at
 login, restarts itself and forwards only the lamp control. It doesn't need
 LiveCue on that Mac.
-[**Download BridgeConnector.zip**](https://github.com/Shanetabr/LiveCue/releases/download/v1.5.0/BridgeConnector.zip),
+[**Download BridgeConnector.zip**](https://github.com/Shanetabr/LiveCue/releases/latest/download/BridgeConnector.zip),
 then see [`tools/WINGLampBridge`](tools/WINGLampBridge/README.md) to install it.
 
 ## Status

@@ -1,6 +1,6 @@
 # Bridge Connector
 
-Formerly WING Lamp Bridge. Version 1.0.0 ships with LiveCue 1.5.
+Formerly WING Lamp Bridge. Version 1.0.1 ships with LiveCue 1.5.1.
 
 For the **audio MacBook** (the one plugged into the WING by USB). It listens on
 the network MIDI session from the stage Mac and forwards **only** channel 6
@@ -8,16 +8,24 @@ CC16 (the lamp, `B5 10 xx`) to **WING Port 4**. If the WING is unplugged or
 the network session drops, it waits and reconnects by itself. When it stops,
 it sends lamp OFF.
 
-It comes as a menu bar app, **Bridge Connector.app**. A lamp icon
-in the menu bar shows its state:
+It comes as a menu bar app, **Bridge Connector.app** (dark icon with a green
+bridge arch). Its menu bar icon is the same bridge-and-Wi-Fi mark with a dot:
 
-- **Filled bulb**: on, and it sees both the network session and WING Port 4.
-- **Warning triangle**: on, but something is missing. Click it to see what.
-- **Bulb with a slash**: off.
+- **Green dot**: on, hearing the stage Mac (in the last 30 s; LiveCue checks in
+  every 10 s) and WING Port 4 is connected. The lamp will follow cues.
+- **Amber dot**: on, but the stage Mac isn't connected (or LiveCue is closed),
+  or the WING is unplugged. Click it to see which.
+- **Slashed**: off.
 
-Click the icon to see the switch, a light for the stage Mac (green once it has
-heard from it in the last 30 s; LiveCue pings every 10 s) and one for the WING,
-the last lamp cue, **Flash lamp for 3 seconds**, and **Open log…**.
+Click the icon to see the switch, **Stage Mac connected / not connected**, the
+WING, the last lamp cue, **Flash lamp for 3 seconds**, **Open Audio MIDI
+Setup…** and **Open log…**. Opening the app (again) drops this menu down.
+
+**If it says "Stage Mac not connected":** on the stage Mac, open Audio MIDI
+Setup → Window → Show MIDI Studio → Network, select the audio MacBook under
+**Directory** and click **Connect**, then open LiveCue. The connection between
+two Macs can drop after either one sleeps, restarts or changes network, and it
+doesn't always come back by itself.
 
 **Always on.** The bridge starts at every login and restarts itself if it
 stops. Switching it off is for diagnosis: it sends lamp OFF and stops, and it
@@ -54,12 +62,12 @@ off** while it isn't on. Click that line to open Users & Groups.
 
 ## Getting the zip there
 
-**Download:** [BridgeConnector.zip](https://github.com/Shanetabr/LiveCue/releases/download/v1.5.0/BridgeConnector.zip)
-([release page](https://github.com/Shanetabr/LiveCue/releases/tag/v1.5.0)). The quickest way
+**Download:** [BridgeConnector.zip](https://github.com/Shanetabr/LiveCue/releases/latest/download/BridgeConnector.zip)
+([latest release](https://github.com/Shanetabr/LiveCue/releases/latest)). The quickest way
 is one line in Terminal on the audio MacBook. It downloads the zip, puts the app in
 Applications and opens it, and macOS doesn't ask about it:
 
-    curl -L -o ~/Desktop/BridgeConnector.zip https://github.com/Shanetabr/LiveCue/releases/download/v1.5.0/BridgeConnector.zip && cd ~/Desktop && unzip -o BridgeConnector.zip && rm -rf "/Applications/Bridge Connector.app" && mv "BridgeConnector/Bridge Connector.app" /Applications/ && open "/Applications/Bridge Connector.app"
+    curl -L -o ~/Desktop/BridgeConnector.zip https://github.com/Shanetabr/LiveCue/releases/latest/download/BridgeConnector.zip && cd ~/Desktop && unzip -o BridgeConnector.zip && rm -rf "/Applications/Bridge Connector.app" && mv "BridgeConnector/Bridge Connector.app" /Applications/ && open "/Applications/Bridge Connector.app"
 
 Or build it on any Mac with Xcode's command line tools:
 

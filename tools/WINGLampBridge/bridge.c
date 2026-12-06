@@ -206,7 +206,7 @@ static void writeStatus(CFRunLoopTimerRef t, void *info) {
     if (!statusPath[0]) return;
     FILE *f = fopen(statusTmp, "w");
     if (!f) return;
-    fprintf(f, "{\"version\":\"%d.%d.0\",\"pid\":%d,\"updated\":%ld,\n", VERSION_MAJOR, VERSION_MINOR, (int)getpid(), (long)time(NULL));
+    fprintf(f, "{\"version\":\"%d.%d.1\",\"pid\":%d,\"updated\":%ld,\n", VERSION_MAJOR, VERSION_MINOR, (int)getpid(), (long)time(NULL));
     fprintf(f, " \"networkInputs\":%d,\"networkName\":", nConnected); jsonStr(f, srcName);
     fprintf(f, ",\"lastHeard\":%ld,\n \"wingSeen\":%s,\"wingName\":", atomic_load(&lastHeard), atomic_load(&dest) ? "true" : "false"); jsonStr(f, destName);
     fprintf(f, ",\n \"lastLamp\":%d,\"lastLampAt\":%ld,\n", atomic_load(&lastLamp), atomic_load(&lastLampAt));
@@ -244,7 +244,7 @@ int main(int argc, char **argv) {
         else if (!strcmp(argv[i], "--status") && i + 1 < argc) strlcpy(statusPath, argv[++i], sizeof statusPath);
         else if (!strcmp(argv[i], "--flash")) flash = 1;
         else if (!strcmp(argv[i], "--list")) list = 1;
-        else if (!strcmp(argv[i], "--version")) { printf("Bridge Connector %d.%d.0\n", VERSION_MAJOR, VERSION_MINOR); return 0; }
+        else if (!strcmp(argv[i], "--version")) { printf("Bridge Connector %d.%d.1\n", VERSION_MAJOR, VERSION_MINOR); return 0; }
         else { fprintf(stderr, "usage: %s [--source TEXT] [--dest A,B] [--status PATH] [--flash] [--list] [--version]\n", argv[0]); return 2; }
     }
 
@@ -267,7 +267,7 @@ int main(int argc, char **argv) {
         snprintf(statusPath, sizeof statusPath, "%s/Library/Application Support/WINGLampBridge/status.json", getenv("HOME"));
     snprintf(statusTmp, sizeof statusTmp, "%s.tmp", statusPath);
     signal(SIGTERM, onSignal); signal(SIGINT, onSignal);
-    logf_("Bridge Connector %d.%d.0 started (source \"%s\", output \"%s\")", VERSION_MAJOR, VERSION_MINOR, srcMatch, destMatch);
+    logf_("Bridge Connector %d.%d.1 started (source \"%s\", output \"%s\")", VERSION_MAJOR, VERSION_MINOR, srcMatch, destMatch);
     CFRunLoopAddTimer(CFRunLoopGetCurrent(),
         CFRunLoopTimerCreate(NULL, CFAbsoluteTimeGetCurrent() + 5, 5, 0, 0, timerProc, NULL), kCFRunLoopCommonModes);
     writeStatus(NULL, NULL);

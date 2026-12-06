@@ -9,6 +9,7 @@
 //
 // Testing: WLB_TEST_ROOT=/some/dir runs everything under that folder with ".test" labels and
 // virtual port names, so it never touches the real install. --dump-menu prints the menu and quits.
+// --render-menu-icons FILE.png draws the three menu bar icon states and quits.
 #import <Cocoa/Cocoa.h>
 #include <signal.h>
 #include <sys/xattr.h>
@@ -24,6 +25,7 @@ static NSString *const kLabelBase = @"com.livecue.winglampbridge";
 @property NSString *label, *menuLabel, *supportDir, *agentsDir, *logPath, *statusPath, *binPath;
 @property NSArray<NSString *> *bridgeArgs;
 @property BOOL testMode, flashing;
+@property int iconState;
 @property NSString *flashResult;
 @property NSTimer *timer;
 @end
@@ -108,7 +110,8 @@ static NSString *const kLabelBase = @"com.livecue.winglampbridge";
     // Opens this app at every login so the menu icon is there. Not loaded now: this copy is already running.
     if (!self.testMode) {
         NSDictionary *menu = @{@"Label": self.menuLabel, @"ProgramArguments": @[NSBundle.mainBundle.executablePath],
-            @"RunAtLoad": @YES, @"LimitLoadToSessionType": @"Aqua", @"ProcessType": @"Interactive"};
+            @"RunAtLoad": @YES, @"LimitLoadToSessionType": @"Aqua", @"ProcessType": @"Interactive",
+            @"EnvironmentVariables": @{@"WLB_AT_LOGIN": @"1"}};
         [self write:[self plist:menu] to:[self plistPath:self.menuLabel]];
     }
 
@@ -175,14 +178,59 @@ static NSString *clock_(long t) {
     return on;
 }
 
+// LiveCue on the stage Mac pings the bridge every 10 s, so 30 s of silence means the stage
+// Mac isn't connected to this Mac's network session (or LiveCue isn't open).
+static BOOL stageHeard(NSDictionary *s) {
+    long heard = [s[@"lastHeard"] longValue];
+    return [s[@"networkInputs"] intValue] > 0 && heard && NSDate.date.timeIntervalSince1970 - heard < 30;
+}
+
+// The menu bar mark: bridge deck and arch with two Wi-Fi arcs, drawn in the menu bar's text
+// colour, plus a status dot. 0 = off (dimmed, slashed), 1 = on and hearing the stage Mac with
+// the WING connected (green), 2 = on but the stage Mac or the WING is missing (amber). Drawn at display time, so it follows
+// a light or dark menu bar.
+static NSImage *menuMark(int state) {
+    NSImage *img = [NSImage imageWithSize:NSMakeSize(22, 22) flipped:NO drawingHandler:^BOOL(NSRect r) {
+        NSColor *ink = [NSColor.labelColor colorWithAlphaComponent:state ? 1 : .45];
+        NSPoint c = NSMakePoint(11, 5);
+        NSBezierPath *p = [NSBezierPath bezierPath];
+        [p moveToPoint:NSMakePoint(3.5, 5)]; [p lineToPoint:NSMakePoint(18.5, 5)];
+        [p moveToPoint:NSMakePoint(15.2, 5)];
+        [p appendBezierPathWithArcWithCenter:c radius:4.2 startAngle:0 endAngle:180 clockwise:NO];
+        for (NSNumber *rad in @[@7.6, @10.9]) {
+            CGFloat rr = rad.doubleValue;
+            [p moveToPoint:NSMakePoint(c.x + rr * cos(40 * M_PI / 180), c.y + rr * sin(40 * M_PI / 180))];
+            [p appendBezierPathWithArcWithCenter:c radius:rr startAngle:40 endAngle:140 clockwise:NO];
+        }
+        p.lineWidth = 1.8; p.lineCapStyle = NSLineCapStyleRound;
+        [ink setStroke]; [p stroke];
+        if (state) {
+            NSPoint d = NSMakePoint(18.3, 4.4);
+            [NSGraphicsContext.currentContext setCompositingOperation:NSCompositingOperationClear];
+            [[NSBezierPath bezierPathWithOvalInRect:NSMakeRect(d.x - 4.7, d.y - 4.7, 9.4, 9.4)] fill];
+            [NSGraphicsContext.currentContext setCompositingOperation:NSCompositingOperationSourceOver];
+            [(state == 1 ? NSColor.systemGreenColor : NSColor.systemOrangeColor) setFill];
+            [[NSBezierPath bezierPathWithOvalInRect:NSMakeRect(d.x - 3.2, d.y - 3.2, 6.4, 6.4)] fill];
+        } else {
+            NSBezierPath *slash = [NSBezierPath bezierPath];
+            [slash moveToPoint:NSMakePoint(3.5, 18.5)]; [slash lineToPoint:NSMakePoint(18.5, 3.5)];
+            slash.lineWidth = 1.8; slash.lineCapStyle = NSLineCapStyleRound;
+            [NSColor.labelColor setStroke]; [slash stroke];
+        }
+        return YES;
+    }];
+    img.accessibilityDescription = @"Bridge Connector";
+    return img;
+}
+
 - (void)updateIcon {
     NSDictionary *s = [self status];
-    BOOL healthy = s && [s[@"wingSeen"] boolValue] && [s[@"networkInputs"] intValue] > 0;
-    NSString *name = !s ? @"lightbulb.slash" : healthy ? @"lightbulb.fill" : @"exclamationmark.triangle";
-    NSImage *img = [NSImage imageWithSystemSymbolName:name accessibilityDescription:@"Bridge Connector"];
-    img.template = YES;
-    self.item.button.image = img;
-    self.item.button.toolTip = !s ? @"Bridge Connector is off" : healthy ? @"Bridge Connector is on" : @"Bridge Connector is on, but something is missing";
+    int state = !s ? 0 : ([s[@"wingSeen"] boolValue] && stageHeard(s)) ? 1 : 2;
+    if (self.item.button.image && state == self.iconState) return;
+    self.iconState = state;
+    self.item.button.image = menuMark(state);
+    self.item.button.toolTip = state == 0 ? @"Bridge Connector is off" : state == 1 ? @"Bridge Connector is on and hearing the stage Mac"
+        : ![s[@"wingSeen"] boolValue] ? @"Bridge Connector is on, but the WING isn't connected" : @"Bridge Connector is on, but the stage Mac isn't connected";
 }
 
 - (void)menuNeedsUpdate:(NSMenu *)menu {
@@ -202,11 +250,14 @@ static NSString *clock_(long t) {
         long heard = [s[@"lastHeard"] longValue];
         NSString *net = [s[@"networkName"] length] ? s[@"networkName"] : @"Network session";
         if ([s[@"networkInputs"] intValue] == 0)
-            [menu addItem:[self row:@"Network session not found" detail:@"check Audio MIDI Setup" state:2]];
-        else if (heard && NSDate.date.timeIntervalSince1970 - heard < 30)
-            [menu addItem:[self row:[@"Stage Mac · " stringByAppendingString:net] detail:[@"heard " stringByAppendingString:ago(heard)] state:1]];
-        else
-            [menu addItem:[self row:[net stringByAppendingString:@" open"] detail:heard ? [@"last heard " stringByAppendingString:ago(heard)] : @"nothing heard yet" state:2]];
+            [menu addItem:[self row:@"Network session is off" detail:@"turn it on in Audio MIDI Setup" state:2]];
+        else if (stageHeard(s))
+            [menu addItem:[self row:@"Stage Mac connected" detail:[NSString stringWithFormat:@"%@ · heard %@", net, ago(heard)] state:1]];
+        else {
+            [menu addItem:[self row:@"Stage Mac not connected" detail:heard ? [@"last heard " stringByAppendingString:ago(heard)] : @"nothing heard since the bridge started" state:2]];
+            NSMenuItem *hint = [[NSMenuItem alloc] initWithTitle:@"      On the stage Mac: Audio MIDI Setup → Network → Connect, and open LiveCue" action:nil keyEquivalent:@""];
+            [menu addItem:hint];
+        }
         if ([s[@"wingSeen"] boolValue])
             [menu addItem:[self row:s[@"wingName"] detail:@"seen over USB" state:1]];
         else
@@ -225,6 +276,7 @@ static NSString *clock_(long t) {
     NSMenuItem *f = [[NSMenuItem alloc] initWithTitle:self.flashing ? @"Flashing…" : (self.flashResult ?: @"Flash lamp for 3 seconds")
                                                action:self.flashing ? nil : @selector(flash:) keyEquivalent:@""];
     f.target = self; [menu addItem:f];
+    NSMenuItem *ams = [[NSMenuItem alloc] initWithTitle:@"Open Audio MIDI Setup…" action:@selector(openAMS:) keyEquivalent:@""]; ams.target = self; [menu addItem:ams];
     NSMenuItem *log = [[NSMenuItem alloc] initWithTitle:@"Open log…" action:@selector(openLog:) keyEquivalent:@""]; log.target = self; [menu addItem:log];
     [menu addItem:NSMenuItem.separatorItem];
     NSMenuItem *un = [[NSMenuItem alloc] initWithTitle:@"Uninstall…" action:@selector(uninstall:) keyEquivalent:@""]; un.target = self; [menu addItem:un];
@@ -258,11 +310,46 @@ static NSString *clock_(long t) {
     [[NSWorkspace sharedWorkspace] openFile:self.logPath withApplication:@"Console"];
 }
 
+- (void)openAMS:(id)sender {
+    [[NSWorkspace sharedWorkspace] launchApplication:@"Audio MIDI Setup"];
+}
+
 - (void)openUsers:(id)sender {
     [[NSWorkspace sharedWorkspace] openURL:[NSURL URLWithString:@"x-apple.systempreferences:com.apple.preferences.users"]];
 }
 
 #pragma mark Launch
+
+- (void)renderMenuIconsTo:(NSString *)path {
+    NSBitmapImageRep *rep = [[NSBitmapImageRep alloc] initWithBitmapDataPlanes:NULL pixelsWide:3 * 88 pixelsHigh:2 * 88
+        bitsPerSample:8 samplesPerPixel:4 hasAlpha:YES isPlanar:NO colorSpaceName:NSCalibratedRGBColorSpace bytesPerRow:0 bitsPerPixel:0];
+    rep.size = NSMakeSize(3 * 22 * 2, 2 * 22 * 2);
+    [NSGraphicsContext saveGraphicsState];
+    NSGraphicsContext.currentContext = [NSGraphicsContext graphicsContextWithBitmapImageRep:rep];
+    NSArray *looks = @[NSAppearanceNameDarkAqua, NSAppearanceNameAqua];
+    for (int row = 0; row < 2; row++) {
+        [[NSAppearance appearanceNamed:looks[row]] performAsCurrentDrawingAppearance:^{
+            NSRect band = NSMakeRect(0, (1 - row) * 44, 132, 44);
+            [(row ? [NSColor colorWithWhite:.92 alpha:1] : [NSColor colorWithWhite:.12 alpha:1]) setFill]; NSRectFill(band);
+            int order[] = {1, 2, 0};
+            for (int i = 0; i < 3; i++) [menuMark(order[i]) drawInRect:NSMakeRect(i * 44 + 11, band.origin.y + 11, 22, 22)];
+        }];
+    }
+    [NSGraphicsContext restoreGraphicsState];
+    [[rep representationUsingType:NSBitmapImageFileTypePNG properties:@{}] writeToFile:path atomically:YES];
+}
+
+- (void)showMenuSoon {
+    dispatch_after(dispatch_time(DISPATCH_TIME_NOW, NSEC_PER_SEC / 2), dispatch_get_main_queue(), ^{
+        [self.item.button performClick:nil];
+    });
+}
+
+// Opening the app again while it runs (Finder, Spotlight, `open`) shows the menu.
+- (BOOL)applicationShouldHandleReopen:(NSApplication *)app hasVisibleWindows:(BOOL)visible {
+    [self showMenuSoon];
+    return NO;
+}
 
 - (void)fail:(NSString *)msg {
     NSAlert *a = [NSAlert new]; a.messageText = @"Bridge Connector"; a.informativeText = msg;
@@ -270,6 +357,9 @@ static NSString *clock_(long t) {
 }
 
 - (void)applicationDidFinishLaunching:(NSNotification *)n {
+    NSArray *argv = NSProcessInfo.processInfo.arguments;
+    NSUInteger ri = [argv indexOfObject:@"--render-menu-icons"];  // writes the menu bar icons as a PNG, installs nothing
+    if (ri != NSNotFound && ri + 1 < argv.count) { [self renderMenuIconsTo:argv[ri + 1]]; [NSApp terminate:nil]; return; }
     [self setUpPaths];
     if ([NSBundle.mainBundle.bundlePath containsString:@"/AppTranslocation/"])
         { [self fail:@"Move Bridge Connector to the Applications folder first, then open it from there."]; return; }
@@ -292,7 +382,12 @@ static NSString *clock_(long t) {
     [self updateIcon];
     self.timer = [NSTimer scheduledTimerWithTimeInterval:2 repeats:YES block:^(NSTimer *t) { [self updateIcon]; }];
 
-    if ([NSProcessInfo.processInfo.arguments containsObject:@"--dump-menu"]) {
+    // Opened by hand (not at login): drop the menu down so it's clear where the app lives.
+    // It has no window or Dock icon, so otherwise opening it looks like nothing happened.
+    NSArray *args = NSProcessInfo.processInfo.arguments;
+    if (!NSProcessInfo.processInfo.environment[@"WLB_AT_LOGIN"] && ![args containsObject:@"--dump-menu"]) [self showMenuSoon];
+
+    if ([args containsObject:@"--dump-menu"]) {
         dispatch_after(dispatch_time(DISPATCH_TIME_NOW, 3 * NSEC_PER_SEC), dispatch_get_main_queue(), ^{
             [self menuNeedsUpdate:self.menu];
             printf("icon: %s\nswitch: %s\n", self.item.button.toolTip.UTF8String, self.toggle.state ? "on" : "off");

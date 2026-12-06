@@ -1,5 +1,14 @@
 # Update log
 
+## 1.5.1 (Dec 6, 2026)
+
+**Bridge Connector 1.0.1** (audio MacBook).
+- **Tells you when the stage Mac isn't connected.** The menu bar dot is green only when the bridge is hearing the stage Mac and the WING is connected. When nothing has arrived for 30 seconds it turns amber and the menu says **Stage Mac not connected**, with what to do on the stage Mac. Before, it looked fine while nothing was arriving.
+- **New icon:** a dark tile with a green bridge arch and Wi-Fi arcs. The menu bar shows the same mark with a green, amber or slashed status.
+- **Opening the app shows its menu**, so it no longer looks like nothing happened. It has no window or Dock icon.
+- **Open Audio MIDI Setup…** in the menu.
+- Download links now always point at the newest release.
+
 ## 1.5.0 (Dec 6, 2026)
 
 **Bridge Connector 1.0.0 for the audio MacBook** (replaces WING Lamp Bridge).

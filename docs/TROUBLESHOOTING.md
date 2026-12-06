@@ -21,7 +21,7 @@ Enable **Custom Controls (RX Only) → USB** in WING Setup → MIDI.
 
 **Recommended receiving-Mac bridge:** install
 [Bridge Connector](../tools/WINGLampBridge/README.md)
-([download](https://github.com/Shanetabr/LiveCue/releases/download/v1.5.0/BridgeConnector.zip)).
+([download](https://github.com/Shanetabr/LiveCue/releases/latest/download/BridgeConnector.zip)).
 It's a menu bar app with an on/off switch and status lights. The bridge starts at login, and forwards only
 the lamp control to WING Port 4. It doesn't need LiveCue on that Mac, and it
 works on macOS 11 and later. Set **both** Audio MIDI Setup Live routings to
