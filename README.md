@@ -6,7 +6,11 @@ control: QLab cues, MIDI Show Control for lighting desks, or console macros.
 
 Free and open source under the [MIT license](LICENSE). Speech recognition runs on your Mac. With speech assets installed, you can work offline. Optional session sharing sends transcripts and rules to invited Macs on the local network.
 
-![LiveCue 2 with four talkback channels, transcript controls and the Rules sidebar](docs/screenshot.png)
+[**Download LiveCue 2 for Mac**](https://github.com/Shanetabr/LiveCue/releases/download/v2/LiveCue-v2-macOS-arm64.zip) · [**Watch the 60-second demo**](https://github.com/Shanetabr/LiveCue/releases/download/v2/LiveCue-v2.mp4) · [Release notes and checksum](https://github.com/Shanetabr/LiveCue/releases/tag/v2)
+
+The ZIP requires Apple silicon and macOS 26 or later. It is ad hoc signed and has not been notarized by Apple. If macOS blocks the app, you can [build from source](#build-and-run).
+
+[![Watch the LiveCue demo with sample rehearsal data](docs/screenshot.png)](https://github.com/Shanetabr/LiveCue/releases/download/v2/LiveCue-v2.mp4)
 
 *The images show LiveCue’s SwiftUI views with sample rehearsal data.*
 

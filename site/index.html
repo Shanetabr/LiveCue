@@ -1,0 +1,69 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#0a0c10">
+<title>LiveCue 2 — Talkback and voice cues for church production</title>
+<meta name="description" content="Turn Sunday talkback into a live transcript and spoken MIDI cues. Free, open-source software for Apple silicon Macs.">
+<link rel="icon" href="media/mark.svg">
+<link rel="stylesheet" href="style.css">
+<script defer src="site.js"></script>
+</head>
+<body>
+<header><nav class="wrap" aria-label="Main">
+<a class="brand" href="./"><img src="media/mark.svg" alt="" width="38" height="34">LiveCue</a>
+<div class="links"><a href="#workflow">Features</a><a href="#start">Setup</a><a href="#faq">FAQ</a></div>
+<a class="git" href="https://github.com/Shanetabr/LiveCue/tree/V2_branch_ds"><svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" fill="currentColor"><path d="M12 .5a12 12 0 0 0-3.8 23.4c.6.1.8-.3.8-.6v-2.4c-3.4.7-4.1-1.4-4.1-1.4-.6-1.4-1.4-1.8-1.4-1.8-1.1-.8.1-.8.1-.8 1.2.1 1.9 1.3 1.9 1.3 1 1.9 2.8 1.4 3.5 1.1.1-.8.4-1.3.8-1.6-2.7-.3-5.5-1.4-5.5-6 0-1.3.5-2.4 1.3-3.2-.1-.3-.6-1.6.1-3.3 0 0 1-.3 3.3 1.2a11.8 11.8 0 0 1 6 0c2.3-1.5 3.3-1.2 3.3-1.2.7 1.7.2 3 .1 3.3.8.8 1.3 1.9 1.3 3.2 0 4.6-2.8 5.7-5.5 6 .5.4.8 1.1.8 2.2v3.4c0 .3.2.7.8.6A12 12 0 0 0 12 .5Z"/></svg>GitHub ↗</a>
+</nav></header>
+<main>
+<section class="hero">
+<canvas aria-hidden="true"></canvas>
+<div class="wrap">
+<div class="eyebrow"><i></i> LiveCue 2 for Mac</div>
+<h1>Every cue.<br><em>One team.</em></h1>
+<p>Turn talkback into a live transcript and spoken show cues. Give your volunteers a clear view of what’s happening this Sunday.</p>
+<div class="actions">
+<a class="primary" href="https://github.com/Shanetabr/LiveCue/releases/download/v2/LiveCue-v2-macOS-arm64.zip"><svg width="21" height="21" viewBox="0 0 24 24" stroke="currentColor" fill="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v12m-5-5 5 5 5-5M4 16v4h16v-4"/></svg>Download for Mac</a>
+<a class="watch" href="media/LiveCue-v2.mp4"><span aria-hidden="true">▶</span> Watch demo <small>1:00</small></a>
+</div>
+<div class="compat">Free &amp; open source &nbsp;·&nbsp; Apple silicon &nbsp;·&nbsp; macOS 26+</div>
+<figure><div class="bar"><b></b><b></b><b></b><span>Sunday rehearsal</span></div>
+<img src="media/screenshot.png" width="2000" height="1000" alt="LiveCue showing talkback from stage, lights, front of house and video beside the cue rules.">
+</figure>
+</div>
+</section>
+<section class="wrap section" id="workflow">
+<div class="kicker">In the booth</div>
+<h2>From soundcheck to<br>the last song.</h2>
+<div class="features">
+<div class="choices">
+<button aria-controls="shot" aria-pressed="true" data-src="screenshot" data-alt="Four talkback inputs with a shared rehearsal transcript."><strong>Catch a missed call</strong><span>Mixing the band when the director called standby? Read back the last few lines. Color-coded names show who spoke across up to six inputs.</span></button>
+<button aria-controls="shot" aria-pressed="false" data-src="screenshot-rules" data-alt="Rules for visual alerts, MIDI notes and WING lamp control."><strong>Give volunteers a visual cue</strong><span>Make “standby” flash the screen, or use “Front of House” to blink a WING lamp. Limit a rule to the director’s channel.</span></button>
+<button aria-controls="shot" aria-pressed="false" data-src="screenshot-training" data-alt="Training device and input selection for six Front of House takes."><strong>Rehearse in your own voice</strong><span>Record six takes of a phrase. Check what LiveCue hears during rehearsal before enabling voice triggers.</span></button>
+<button aria-controls="shot" aria-pressed="false" data-src="screenshot-network-midi" data-alt="Dante audio input, RTP-MIDI session and WING USB settings."><strong>Connect the booth and stage</strong><span>Link network MIDI to WING USB in both directions. Share the transcript with other Macs while one master fires cues.</span></button>
+</div>
+<a class="preview" href="media/screenshot.png" target="_blank" rel="noopener"><img id="shot" src="media/screenshot.png" alt="Four talkback inputs with a shared rehearsal transcript."><span>View full image ↗</span></a>
+</div></section>
+<section id="start"><div class="wrap section">
+<div class="kicker">First rehearsal</div><h2>Try it before Sunday.</h2>
+<div class="steps">
+<article><small>01</small><h3>Bring in talkback</h3><p>Choose a mic, USB interface or Dante Virtual Soundcard in Settings. Name each input and check the meters.</p></article>
+<article><small>02</small><h3>Start with “standby”</h3><p>Disable live outputs. Set up a visual alert, press Start and say the phrase. Try it again with the band playing.</p></article>
+<article><small>03</small><h3>Invite the crew</h3><p>Host a shared session. Give trusted volunteers the eight-digit code to follow the transcript from their Macs.</p></article>
+</div>
+<a class="more" href="https://github.com/Shanetabr/LiveCue/blob/V2_branch_ds/docs/README.md">Read the illustrated setup guide ↗</a>
+</div></section>
+<section class="wrap section faq" id="faq">
+<h2>Before you <br>go live.</h2>
+<div>
+<details open><summary>What do I need?</summary><p>The v2 download is for Apple silicon Macs running macOS 26 or later. Unzip it and move LiveCue to Applications. The app is ad hoc signed and hasn’t been notarized by Apple, so macOS may block it. You can <a href="https://github.com/Shanetabr/LiveCue/tree/v2#build-and-run">build from source</a> instead.</p></details>
+<details><summary>Will it work without internet?</summary><p>Yes. Install US English speech assets before rehearsal. Speech recognition runs on the Mac. Sharing between Macs and network MIDI need a local network. Invited viewers receive the transcript and rules, including voice templates.</p></details>
+<details><summary>Can I use it with QLab?</summary><p>Yes. Map a spoken phrase to a MIDI note and give the QLab cue the same MIDI trigger. Test the routing at rehearsal. Similar voices can match, so keep a manual backup.</p></details>
+<details><summary>What does it cost?</summary><p>LiveCue is free and open source under the MIT license. There’s no subscription or per-seat fee. Third-party audio software and hardware are separate.</p></details>
+</div></section>
+<section class="end"><h2>Ready for rehearsal?</h2><a class="primary" href="https://github.com/Shanetabr/LiveCue/releases/download/v2/LiveCue-v2-macOS-arm64.zip">Download LiveCue 2 ↓</a><a class="more" href="https://github.com/Shanetabr/LiveCue/releases/tag/v2">Release notes &amp; checksum ↗</a></section>
+</main>
+<footer class="wrap"><a class="brand" href="./"><img src="media/mark.svg" alt="" width="32" height="29">LiveCue</a><a href="https://github.com/Shanetabr/LiveCue/blob/v2/LICENSE">MIT License</a><a href="https://github.com/Shanetabr/LiveCue/issues">Support ↗</a></footer>
+<dialog aria-label="LiveCue 2 video demo"><button aria-label="Close video">×</button><video controls playsinline preload="none" src="media/LiveCue-v2.mp4" aria-label="One-minute LiveCue walkthrough with on-screen text and music"></video></dialog>
+</body></html>
