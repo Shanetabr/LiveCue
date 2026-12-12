@@ -29,8 +29,10 @@ public struct KeywordRule: Identifiable, Codable, Equatable, Sendable {
     public var channelFilter: UUID?     // nil = all channels, or specific channel ID
     public var followAudioChannel: Bool // when true, outgoing MIDI channel matches the spoken audio input channel (1..16)
 
+    var phraseVoice: PhraseVoice?
+
     enum CodingKeys: String, CodingKey {
-        case id, keyword, enabled, caseSensitive, matchMode, action, cooldownSeconds, channelFilter, followAudioChannel
+        case phraseVoice, id, keyword, enabled, caseSensitive, matchMode, action, cooldownSeconds, channelFilter, followAudioChannel
     }
 
     public init(
@@ -57,6 +59,7 @@ public struct KeywordRule: Identifiable, Codable, Equatable, Sendable {
 
     public init(from decoder: Decoder) throws {
         let container = try decoder.container(keyedBy: CodingKeys.self)
+        phraseVoice = try container.decodeIfPresent(PhraseVoice.self, forKey: .phraseVoice)
         id = try container.decode(UUID.self, forKey: .id)
         keyword = try container.decode(String.self, forKey: .keyword)
         enabled = try container.decode(Bool.self, forKey: .enabled)

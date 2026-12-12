@@ -1,6 +1,6 @@
 import Foundation
 
-public struct ChannelState: Identifiable, Equatable, Sendable {
+public struct ChannelState: Identifiable, Codable, Equatable, Sendable {
     public let id: UUID
     public var name: String
     public var colorHex: String

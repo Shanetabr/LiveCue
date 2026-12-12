@@ -1,8 +1,5 @@
 import SwiftUI
 
-private let bg = Color(red: 0.11, green: 0.11, blue: 0.11)
-private let card = Color(red: 0.19, green: 0.19, blue: 0.19)
-private let lineColor = Color(red: 0.28, green: 0.28, blue: 0.28)
 private let mint = Color(red: 0.0, green: 0.90, blue: 0.46)
 private let amber = Color(red: 1.0, green: 0.65, blue: 0.10)
 private let red = Color(red: 1.0, green: 0.25, blue: 0.25)
@@ -25,7 +22,6 @@ struct StatusView: View {
             .padding(18)
         }
         .frame(minWidth: 520, minHeight: 560)
-        .background(bg)
         .preferredColorScheme(.dark)
     }
 
@@ -33,21 +29,9 @@ struct StatusView: View {
 
     private var header: some View {
         HStack {
-            VStack(alignment: .leading, spacing: 2) {
-                Text("LiveCue Status").font(.system(size: 20, weight: .heavy))
-                Text("Stage Mac → network → audio MacBook → WING lamp")
-                    .font(.caption).foregroundStyle(.secondary)
-            }
+            Text("Connection status").font(.title3.bold())
             Spacer()
-            Button {
-                test.run()
-            } label: {
-                Label(test.isRunning ? "Testing…" : "Test Connection", systemImage: "checklist")
-                    .font(.system(size: 13, weight: .bold))
-                    .padding(.horizontal, 12).padding(.vertical, 7)
-                    .background(mint).foregroundStyle(.black).cornerRadius(5)
-            }
-            .buttonStyle(.plain)
+            Button(test.isRunning ? "Testing…" : "Test connection") { test.run() }
             .disabled(test.isRunning)
         }
     }
@@ -57,9 +41,9 @@ struct StatusView: View {
     private func liveStatus(now: Date) -> some View {
         let midi = model.midiEngine
         return VStack(alignment: .leading, spacing: 0) {
-            sectionTitle("RIGHT NOW")
+            sectionTitle("Current status")
             row(model.running ? mint : grey, "Listening",
-                model.running ? model.status : "Stopped. Press START in the main window to listen.")
+                model.paused ? "Paused" : model.running ? model.status : "Stopped")
             if model.running {
                 row(mint, "Audio input", model.audioInputStatus)
             }
@@ -89,8 +73,7 @@ struct StatusView: View {
                 row(amber, "Last problem", error)
             }
         }
-        .background(card).cornerRadius(6)
-        .overlay(RoundedRectangle(cornerRadius: 6).stroke(lineColor, lineWidth: 1))
+
     }
 
     @ViewBuilder
@@ -104,7 +87,7 @@ struct StatusView: View {
         } else {
             row(amber, "Audio MacBook bridge", midi.bridgePingsSent == 0
                 ? "Checking…"
-                : "Hasn't answered. It needs Bridge Connector (or WING Lamp Bridge 1.1 or newer) on the audio MacBook. The old WING Lamp Bridge 1.0 works but can't answer.")
+                : "Hasn't answered. On the Mac connected to the WING, open LiveCue and turn on MIDI Bridge in the menu bar.")
         }
     }
 
@@ -112,7 +95,7 @@ struct StatusView: View {
 
     private var testSection: some View {
         VStack(alignment: .leading, spacing: 0) {
-            sectionTitle("TEST CONNECTION")
+            sectionTitle("Connection test")
             Text(test.summary)
                 .font(.system(size: 13, weight: .semibold))
                 .padding(.horizontal, 12).padding(.bottom, 8)
@@ -120,19 +103,18 @@ struct StatusView: View {
                 stepRow(step)
             }
             HStack {
-                Button("Get bridge installer for the audio MacBook") {
-                    test.perform(.getBridgeInstaller)
+                Button("Bridge setup instructions") {
+                    test.perform(.bridgeSetup)
                 }
                 Spacer()
             }
             .padding(12)
-            if let message = test.installerMessage {
+            if let message = test.bridgeInstructions {
                 Text(message).font(.caption).foregroundStyle(.secondary)
                     .padding(.horizontal, 12).padding(.bottom, 12)
             }
         }
-        .background(card).cornerRadius(6)
-        .overlay(RoundedRectangle(cornerRadius: 6).stroke(lineColor, lineWidth: 1))
+
     }
 
     private func stepRow(_ step: ConnectionTest.Step) -> some View {
@@ -151,7 +133,7 @@ struct StatusView: View {
                     }
                 }
                 if let fix = step.fix {
-                    Button(fix == .openAudioMIDISetup ? "Open Audio MIDI Setup" : "Get bridge installer") {
+                    Button(fix == .openAudioMIDISetup ? "Open Audio MIDI Setup" : "Show bridge setup") {
                         test.perform(fix)
                     }
                 }
@@ -176,9 +158,10 @@ struct StatusView: View {
 
     // MARK: Helpers
 
-    private func sectionTitle(_ text: String) -> some View {
+    @ViewBuilder private func sectionTitle(_ text: String) -> some View {
+        Divider()
         Text(text)
-            .font(.system(size: 11, weight: .heavy, design: .monospaced))
+            .font(.headline)
             .foregroundStyle(Color(white: 0.6))
             .padding(.horizontal, 12).padding(.top, 12).padding(.bottom, 6)
     }

@@ -4,7 +4,8 @@ import Foundation
 /// Each batch is atomic, so a failed write never discards the in-memory lines.
 final class TranscriptArchive {
     private let directory: URL
-    private var batches = 0
+    private var batchEnds: [Int] = []
+    private var batches: Int { batchEnds.count }
     private(set) var count = 0
 
     init(directory: URL = FileManager.default.temporaryDirectory.appendingPathComponent("LiveCue-" + UUID().uuidString)) {
@@ -16,8 +17,8 @@ final class TranscriptArchive {
         try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
         let data = try JSONEncoder().encode(lines)
         try data.write(to: directory.appendingPathComponent("\(batches).json"), options: .atomic)
-        batches += 1
         count += lines.count
+        batchEnds.append(count)
     }
 
     func compact(_ recent: inout [Line]) throws {
@@ -25,6 +26,18 @@ final class TranscriptArchive {
         let excess = recent.count - 500
         try append(Array(recent.prefix(excess)))
         recent.removeFirst(excess)
+    }
+
+    func page(from offset: Int, limit: Int) throws -> [Line] {
+        var result: [Line] = []
+        for (index, end) in batchEnds.enumerated() where end > offset {
+            let start = index == 0 ? 0 : batchEnds[index - 1]
+            let data = try Data(contentsOf: directory.appendingPathComponent("\(index).json"))
+            let batch = try JSONDecoder().decode([Line].self, from: data)
+            result.append(contentsOf: batch.dropFirst(max(0, offset - start)).prefix(limit - result.count))
+            if result.count == limit { break }
+        }
+        return result
     }
 
     func readAll() throws -> [Line] {

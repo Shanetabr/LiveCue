@@ -155,11 +155,12 @@ public final class MIDIEngine {
             guard oldValue != selectedNetworkOutputID else { return }
             if let id = selectedNetworkOutputID { UserDefaults.standard.set(Int(id), forKey: Self.savedOutputKey) }
             matchInputToOutput()
+            refreshBridge()
         }
     }
     private static let savedOutputKey = "LiveCueNetworkOutputUniqueID"
     public var selectedNetworkInputID: MIDIUniqueID? {
-        didSet { if oldValue != selectedNetworkInputID { connectNetworkInput() } }
+        didSet { if oldValue != selectedNetworkInputID { connectNetworkInput(); refreshBridge() } }
     }
     public var networkPortAvailable: Bool {
         networkOutputs.contains { $0.id == selectedNetworkOutputID }
@@ -167,7 +168,26 @@ public final class MIDIEngine {
     public var lastError: String?
     public var usbOutputs: [MIDIUSBOutput] = []
     public var selectedUSBOutput: MIDIEndpointRef = 0
-    public var bridgeNetworkToUSB = false
+    // Independent of the destination chosen for locally generated cues.
+    public var bridgeEnabled = false {
+        didSet { if oldValue != bridgeEnabled { refreshBridge() } }
+    }
+    public var bridgeWingID: MIDIUniqueID? {
+        didSet {
+            if oldValue != bridgeWingID {
+                UserDefaults.standard.set(bridgeWingID.map { Int($0) }, forKey: "LiveCueBridgeWingID")
+                refreshBridge()
+            }
+        }
+    }
+    public private(set) var bridgeWings: [MIDINetworkEndpoint] = []
+    public private(set) var bridgeStatus = "Off"
+    public private(set) var returnedMessages = 0
+    private var wingPort: MIDIPortRef = 0
+    private var wingSource: MIDIEndpointRef = 0
+    private var wingGeneration: UInt = 0
+    private var bridgeDestination: MIDIEndpointRef = 0
+    private var bridgeNetworkDestination: MIDIEndpointRef = 0
     public private(set) var receivedNetworkMessages = 0
     public private(set) var forwardedMessages = 0
     public private(set) var lastReceivedMIDI = "No network MIDI received"
@@ -203,13 +223,13 @@ public final class MIDIEngine {
     public init() {
         setupCoreMIDI()
         setupNetworkReceiver()
-        // Reuse last launch's session only if it still exists; otherwise the normal
-        // rules apply (auto-pick a single session, never switch silently).
+        // Keep the intended route across unplug/relaunch. A different session
+        // becoming available must not take over an existing bridge selection.
         if let saved = UserDefaults.standard.object(forKey: Self.savedOutputKey) as? Int {
-            let id = MIDIUniqueID(saved)
-            let available = (0..<MIDIGetNumberOfDestinations()).compactMap { Self.networkEndpoint(MIDIGetDestination($0)) }
-            if available.contains(where: { $0.id == id }) { selectedNetworkOutputID = id }
+            selectedNetworkOutputID = MIDIUniqueID(exactly: saved)
         }
+        bridgeWingID = (UserDefaults.standard.object(forKey: "LiveCueBridgeWingID") as? Int).flatMap { Int32(exactly: $0) }
+        setupWingReceiver()
         refreshMIDIPorts()
         startBonjourDiscovery()
         startHeartbeat()
@@ -230,7 +250,7 @@ public final class MIDIEngine {
         heartbeat = Task { @MainActor [weak self] in
             try? await Task.sleep(for: .seconds(3))
             while !Task.isCancelled {
-                if let self, self.heartbeatEnabled, self.networkPortAvailable, self.selectedNetworkInput != nil {
+                if let self, !self.bridgeEnabled, self.heartbeatEnabled, self.networkPortAvailable, self.selectedNetworkInput != nil {
                     _ = await self.pingBridge()
                 }
                 try? await Task.sleep(for: .seconds(10))
@@ -244,10 +264,20 @@ public final class MIDIEngine {
 
     /// Network input and output of one session share a name; keep them paired so
     /// replies from the audio Mac are heard on the session we send to.
+    private func pairedNetworkInput(for output: MIDINetworkEndpoint) -> MIDINetworkEndpoint? {
+        var entity: MIDIEntityRef = 0
+        if MIDIEndpointGetEntity(output.endpoint, &entity) == noErr, entity != 0,
+           MIDIEntityGetNumberOfSources(entity) == 1 {
+            let source = MIDIEntityGetSource(entity, 0)
+            return networkInputs.first { $0.endpoint == source }
+        }
+        let matches = networkInputs.filter { $0.name == output.name }
+        return matches.count == 1 ? matches.first : nil
+    }
+
     private func matchInputToOutput() {
         guard let output = networkOutputs.first(where: { $0.id == selectedNetworkOutputID }),
-              let input = networkInputs.first(where: { $0.name == output.name }),
-              input.id != selectedNetworkInputID else { return }
+              let input = pairedNetworkInput(for: output), input.id != selectedNetworkInputID else { return }
         selectedNetworkInputID = input.id
     }
 
@@ -377,6 +407,7 @@ public final class MIDIEngine {
         selectedNetworkInputID = MIDINetworkEndpoint.selectedID(current: selectedNetworkInputID, available: networkInputs)
         matchInputToOutput()
         connectNetworkInput()
+        refreshBridge()
     }
 
     private static func stringProperty(_ object: MIDIObjectRef, _ property: CFString) -> String? {
@@ -437,25 +468,99 @@ public final class MIDIEngine {
         if selectedUSBOutput != 0 && !usbOutputs.contains(where: { $0.id == selectedUSBOutput }) {
             // Keep the missing USB selection so a later cue cannot unexpectedly
             // fall back to a network destination.
-            bridgeNetworkToUSB = false
             lastError = "Selected WING USB output disconnected. Select it again."
         }
     }
 
+    private func setupWingReceiver() {
+        let status = MIDIInputPortCreateWithBlock(midiClient, "LiveCue WING Input" as CFString, &wingPort) { @Sendable [weak self] list, context in
+            let packets = MIDIWire.timedPackets(list)
+            let generation = UInt(bitPattern: context)
+            DispatchQueue.main.async { [weak self] in
+                guard let self, self.wingGeneration == generation, self.bridgeNetworkDestination != 0 else { return }
+                for packet in packets where !BridgePing.isLiveCueSysEx(packet.bytes) {
+                    if self.sendBytes(packet.bytes, destination: self.bridgeNetworkDestination, time: packet.time) { self.returnedMessages += 1 }
+                }
+            }
+        }
+        if status != noErr { lastError = "Cannot create WING input: \(status)" }
+    }
+
+    private func refreshBridge() {
+        let wings = usbOutputs.compactMap { output -> MIDINetworkEndpoint? in
+            var id: MIDIUniqueID = 0
+            var offline: Int32 = 0
+            MIDIObjectGetIntegerProperty(output.id, kMIDIPropertyOffline, &offline)
+            guard offline == 0, Self.networkEndpoint(output.id) == nil,
+                  MIDIObjectGetIntegerProperty(output.id, kMIDIPropertyUniqueID, &id) == noErr else { return nil }
+            return MIDINetworkEndpoint(id: id, endpoint: output.id, name: output.name)
+        }
+        bridgeWings = wings
+        if bridgeWingID == nil {
+            let defaults = wings.filter { $0.name.localizedCaseInsensitiveContains("port 4") }
+            if let candidate = defaults.count == 1 ? defaults.first : (wings.count == 1 ? wings.first : nil) {
+                bridgeWingID = candidate.id
+            }
+        }
+        let wing = wings.first { $0.id == bridgeWingID }
+        let network = networkOutputs.first { $0.id == selectedNetworkOutputID }
+        let paired = network.flatMap { pairedNetworkInput(for: $0) }
+        let networkReady = paired != nil && paired?.endpoint == connectedNetworkSource
+        var source: MIDIEndpointRef = 0
+        if bridgeEnabled, let wing, networkReady {
+            var entity: MIDIEntityRef = 0
+            if MIDIEndpointGetEntity(wing.endpoint, &entity) == noErr, entity != 0,
+               MIDIEntityGetNumberOfSources(entity) == 1 {
+                source = MIDIEntityGetSource(entity, 0)
+            } else {
+                let matches = (0..<MIDIGetNumberOfSources()).map(MIDIGetSource).filter {
+                    Self.stringProperty($0, kMIDIPropertyDisplayName) == wing.name && Self.networkEndpoint($0) == nil
+                }
+                if matches.count == 1 { source = matches[0] }
+            }
+        }
+        let newNetwork = source == 0 ? 0 : (network?.endpoint ?? 0)
+        if wingSource != source || newNetwork != bridgeNetworkDestination {
+            wingGeneration &+= 1
+            if wingSource != 0 { MIDIPortDisconnectSource(wingPort, wingSource) }
+            wingSource = 0
+            if source != 0, wingPort != 0,
+               MIDIPortConnectSource(wingPort, source, UnsafeMutableRawPointer(bitPattern: wingGeneration)) == noErr {
+                wingSource = source
+            }
+        }
+        bridgeDestination = wingSource == 0 ? 0 : (wing?.endpoint ?? 0)
+        bridgeNetworkDestination = wingSource == 0 ? 0 : (network?.endpoint ?? 0)
+        if !bridgeEnabled { bridgeStatus = "Off" }
+        else if wing == nil { bridgeStatus = "Waiting for WING USB port" }
+        else if !networkReady {
+            bridgeStatus = "Waiting for matching RTP-MIDI input and output"
+        } else if wingSource == 0 { bridgeStatus = "Waiting for WING MIDI input" }
+        else { bridgeStatus = "\(network!.name) ↔ \(wing!.name)" }
+    }
+
     private func setupNetworkReceiver() {
         let status = MIDIInputPortCreateWithBlock(midiClient, "LiveCue Network Monitor" as CFString, &inputPort) { @Sendable [weak self] list, context in
-            let packets = MIDIWire.packets(list)
+            let packets = MIDIWire.timedPackets(list)
             let generation = UInt(bitPattern: context)
-            Task { @MainActor [weak self] in
+            DispatchQueue.main.async { [weak self] in
                 guard let self, self.networkInputGeneration == generation else { return }
-                for bytes in packets {
+                for packet in packets {
+                    let bytes = packet.bytes
                     if self.handleBridgeReply(bytes) { continue }
                     self.receivedNetworkMessages += 1
-                    self.lastReceivedMIDI = bytes.map { String(format: "%02X", $0) }.joined(separator: " ")
-                    // Connection-test pings are answered by the bridge, never sent to the console.
-                    if BridgePing.isLiveCueSysEx(bytes) { continue }
-                    if self.bridgeNetworkToUSB && self.selectedUSBOutput != 0 {
-                        if self.sendBytes(bytes, destination: self.selectedUSBOutput) { self.forwardedMessages += 1 }
+                    self.lastReceivedMIDI = bytes.prefix(24).map { String(format: "%02X", $0) }.joined(separator: " ") + (bytes.count > 24 ? " …" : "")
+                    if BridgePing.isLiveCueSysEx(bytes) {
+                        if self.bridgeEnabled, bytes.count == 7, bytes[4] == 1, bytes[6] == 0xF7,
+                           let network = self.networkOutputs.first(where: { $0.id == self.selectedNetworkOutputID }),
+                           self.pairedNetworkInput(for: network)?.endpoint == self.connectedNetworkSource {
+                            let reply: [UInt8] = [0xF0, 0x7D, 0x4C, 0x43, 2, bytes[5], self.bridgeDestination == 0 ? 0 : 1, 2, 0, 0xF7]
+                            _ = self.sendBytes(reply, destination: network.endpoint)
+                        }
+                        continue
+                    }
+                    if self.bridgeDestination != 0 && self.sendBytes(bytes, destination: self.bridgeDestination, time: packet.time) {
+                        self.forwardedMessages += 1
                     }
                 }
             }
@@ -464,11 +569,11 @@ public final class MIDIEngine {
     }
 
     @discardableResult
-    private func sendBytes(_ bytes: [UInt8], destination: MIDIEndpointRef) -> Bool {
-        let status = MIDIWire.send(bytes, port: outputPort, destination: destination)
+    private func sendBytes(_ bytes: [UInt8], destination: MIDIEndpointRef, time: MIDITimeStamp = 0) -> Bool {
+        let status = MIDIWire.send(bytes, port: outputPort, destination: destination, time: time)
         guard status == noErr else { lastError = "MIDI send failed: \(status)"; return false }
         sentMessageCount += 1
-        lastSentMIDI = bytes.map { String(format: "%02X", $0) }.joined(separator: " ")
+        lastSentMIDI = bytes.prefix(24).map { String(format: "%02X", $0) }.joined(separator: " ") + (bytes.count > 24 ? " …" : "")
         lastError = nil
         return true
     }

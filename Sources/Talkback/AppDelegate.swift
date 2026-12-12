@@ -10,7 +10,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         (model?.confirmDiscardChanges(action: "quit") ?? true) ? .terminateNow : .terminateCancel
     }
 
-    func applicationShouldTerminateAfterLastWindowClosed(_ sender: NSApplication) -> Bool { true }
+    func applicationShouldTerminateAfterLastWindowClosed(_ sender: NSApplication) -> Bool { model?.midiEngine.bridgeEnabled != true && model?.sharing.role == .local }
 }
 
 /// Menu items and buttons that open the Status window.
