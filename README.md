@@ -16,6 +16,8 @@ The ZIP requires Apple silicon and macOS 26 or later. It is ad hoc signed and ha
 
 [Operator guide](docs/README.md) · [Build v2](#build-and-run) · [Troubleshooting](docs/TROUBLESHOOTING.md) · [Changes](CHANGELOG.md)
 
+[Maintainer handoff for Claude on Shane’s Mac · Publish GitHub Pages](docs/dev-notes/CLAUDE_V2_PAGES_HANDOFF.md)
+
 ## What it does
 
 - [Train a phrase](#train-a-personal-cue-phrase) with six takes and rehearse before enabling voice triggers.
