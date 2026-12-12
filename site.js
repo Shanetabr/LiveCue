@@ -47,13 +47,3 @@ choices.forEach(btn=>btn.onclick=()=>{
   shot.alt=btn.dataset.alt
   shot.parentNode.href=shot.src='media/'+btn.dataset.src+'.png'
 })
-
-// Only link out to a public hosted payment page. Never collect payment details here.
-const supportURL = ''
-if (supportURL.startsWith('https://')) {
-  const payment = document.querySelector('#payment')
-  payment.href = supportURL
-  payment.hidden = false
-  document.querySelector('#instructions').textContent =
-    'Choose any amount on the payment page, select a one-time gift and confirm your payment there.'
-}

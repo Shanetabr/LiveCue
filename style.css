@@ -97,7 +97,6 @@ footer .brand img{width:25px}
 #support button{float:right;width:34px;text-align:center;font-size:28px;line-height:34px}
 #support h3{margin:0 0 16px;color:var(--mint)}
 #support p+p,#payment{margin-top:18px}
-#payment[hidden]{display:none}
 @media(max-width:650px){
 nav{gap:8px}.coffee{padding:8px 10px;font-size:13px;gap:4px}
 .git{font-size:0;gap:0;padding:8px}
