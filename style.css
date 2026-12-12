@@ -90,3 +90,16 @@ figure{border-radius:10px}
 footer .brand img{width:25px}
 .preview img{height:260px}
 }
+.coffee{display:flex;align-items:center;gap:8px;font-size:14px;font-weight:600;color:var(--mint);border-radius:24px;border:1px solid #70f9bc66;background:#102324;padding:9px 15px}
+.coffee:hover{background:#194035}
+#support{padding:26px 28px 30px;width:min(410px,92vw);margin:auto;border-radius:22px;border:1px solid #70f9bc55;background:#0e171c;color:white;box-shadow:0 18px 90px #000b}
+#support::backdrop{background:#05080bd9;backdrop-filter:blur(7px)}
+#support button{float:right;width:34px;text-align:center;font-size:28px;line-height:34px}
+#support h3{margin:0 0 16px;color:var(--mint)}
+#support p+p,#payment{margin-top:18px}
+#payment[hidden]{display:none}
+@media(max-width:650px){
+nav{gap:8px}.coffee{padding:8px 10px;font-size:13px;gap:4px}
+.git{font-size:0;gap:0;padding:8px}
+}
+@media(max-width:360px){nav .brand{font-size:18px}nav .brand img{width:26px}.coffee svg{display:none}}
