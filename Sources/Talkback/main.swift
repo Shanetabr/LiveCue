@@ -5,35 +5,44 @@ struct LiveCueApp: App {
     @State private var model = Model()
     @NSApplicationDelegateAdaptor private var appDelegate: AppDelegate
 
+    @Environment(\.openWindow) private var openWindow
+
     var body: some Scene {
-        WindowGroup {
+        Window("LiveCue", id: "session") {
             ContentView(model: model)
                 .onOpenURL { url in
                     model.openURL(url)
                 }
                 .onAppear { appDelegate.model = model }
         }
+        .defaultSize(width: 1060, height: 590)
         .commands {
+            CommandMenu("Session") {
+                Button("Shared Session…") { openWindow(id: "sharing") }
+                Button("Edit Cue Rules…") { openWindow(id: "rules") }.disabled(model.sharing.isViewer)
+                Button("Activity Log…") { openWindow(id: "log") }
+                Divider()
+                Button("Export Transcript…") { openWindow(id: "export") }
+                Button("Clear Transcript…") { model.confirmClear() }
+                    .disabled(!model.canControlTranscript)
+            }
             CommandMenu("Connection") {
                 OpenStatusButton(model: model, runTest: true, title: "Test Connection")
                     .keyboardShortcut("t", modifiers: [.command, .shift])
                 OpenStatusButton(model: model, title: "Status Window")
                     .keyboardShortcut("i", modifiers: [.command])
-                Divider()
-                Button("Get Bridge Connector for the Audio MacBook") {
-                    model.connectionTest.perform(.getBridgeInstaller)
-                }
+
             }
             CommandGroup(replacing: .newItem) {
                 Button("New Session") {
                     model.newSession()
                 }
-                .keyboardShortcut("n", modifiers: .command)
+                .keyboardShortcut("n", modifiers: .command).disabled(model.sharing.isViewer)
 
                 Button("Open…") {
                     model.openFile()
                 }
-                .keyboardShortcut("o", modifiers: .command)
+                .keyboardShortcut("o", modifiers: .command).disabled(model.sharing.isViewer)
 
                 Menu("Open Recent") {
                     if model.recentDocumentURLs.isEmpty {
@@ -56,17 +65,27 @@ struct LiveCueApp: App {
                 Button("Save") {
                     model.save()
                 }
-                .keyboardShortcut("s", modifiers: .command)
+                .keyboardShortcut("s", modifiers: .command).disabled(model.sharing.isViewer)
 
                 Button("Save As…") {
                     model.saveAs()
                 }
-                .keyboardShortcut("s", modifiers: [.command, .shift])
+                .keyboardShortcut("s", modifiers: [.command, .shift]).disabled(model.sharing.isViewer)
             }
         }
 
+        Settings { PreferencesView(model: model).sessionStyle() }
+        MenuBarExtra("LiveCue MIDI Bridge", systemImage: "arrow.left.arrow.right") {
+            BridgePanel(engine: model.midiEngine).sessionStyle()
+        }.menuBarExtraStyle(.window)
+        Window("Cue Rules", id: "rules") { KeywordRulesView(model: model).disabled(model.sharing.isViewer).sessionStyle() }
+        Window("Channels", id: "channels") { ChannelsManagerView(model: model).disabled(model.sharing.isViewer).sessionStyle() }
+        Window("MIDI Settings", id: "midi") { MIDISettingsView(model: model).sessionStyle() }
+        Window("Activity Log", id: "log") { TriggerLogView(model: model).sessionStyle() }
+        Window("Shared Session", id: "sharing") { SharingView(model: model).sessionStyle() }
+        Window("Export Transcript", id: "export") { ExportWindow(model: model) }
         Window("LiveCue Status", id: "status") {
-            StatusView(model: model)
+            StatusView(model: model).sessionStyle()
         }
         .defaultSize(width: 600, height: 680)
     }

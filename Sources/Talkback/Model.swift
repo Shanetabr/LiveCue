@@ -9,10 +9,15 @@ import UniformTypeIdentifiers
 @Observable
 @MainActor
 final class Model {
+    let sharing = SessionLink()
+    private(set) var transcriptEpoch = UUID()
     var devices: [InputDevice] = []
     var deviceID: AudioDeviceID = 0
     var channel = 0          // fallback single channel; counts from 0, shown from 1
     var running = false
+    private(set) var paused = false
+    @ObservationIgnored private var captureGeneration = UUID()
+    var canControlTranscript: Bool { !sharing.isViewer && !busy }
     var busy = false         // starting or stopping
     var status = "Stopped"
     var level: Float = 0
@@ -37,6 +42,7 @@ final class Model {
     }
 
     private func resetTranscript() {
+        transcriptEpoch = UUID()
         lines = []
         transcriptArchive = TranscriptArchive()
         archivedLineCount = 0
@@ -48,6 +54,8 @@ final class Model {
 
     // MIDI & Keyword Triggering
     var midiEngine: MIDIEngine
+    let phraseCoach = PhraseCoach()
+    var phraseChannels: [ChannelConfig] { channels.filter { activeTranscribers[$0.id] != nil } }
     var keywordMatcher = KeywordMatcher()
     var triggerLogs: [TriggerLogItem] = []
     var lastTriggerBanner: String? = nil
@@ -106,6 +114,7 @@ final class Model {
         checkMicrophoneAuthorization()
         setupDeviceMonitoring()
         setupCaptureRecovery()
+        sharing.model = self
     }
 
     func checkMicrophoneAuthorization() {
@@ -301,6 +310,18 @@ final class Model {
         let now = Date()
         for i in 0..<channelStates.count {
             let chID = channelStates[i].id
+            if let input = capture.phraseInput(for: chID), let config = channels.first(where: { $0.id == chID }) {
+                phraseCoach.poll(input: input, channel: config, rules: keywordMatcher.rules) { rule in
+                    if rule.phraseVoice?.live == true {
+                        executeTrigger(rule: rule, channelName: config.name, channelIndex: config.channelIndex)
+                    } else {
+                        let item = TriggerLogItem(ruleKeyword: rule.keyword, description: "Voice rehearsal match", channelName: config.name)
+                        triggerLogs.insert(item, at: 0)
+                        if triggerLogs.count > 100 { triggerLogs.removeLast() }
+                        hasUnsavedChanges = true
+                    }
+                }
+            }
             let peak = capture.peak(for: chID)          // after gain: what the speech engine hears
             channelStates[i].level = max(peak, channelStates[i].level * 0.82)
             if peak >= Self.clipLevel { channelStates[i].lastClip = now }
@@ -328,7 +349,12 @@ final class Model {
     // MARK: - Controls
 
     func toggle() {
-        guard !busy else { return }
+        guard canControlTranscript else { return }
+        if paused {
+            paused = false
+            status = "Stopped"
+            return
+        }
         busy = true
         Task {
             defer { busy = false }
@@ -336,17 +362,51 @@ final class Model {
         }
     }
 
-    func clear() {
-        resetTranscript()
-        for i in 0..<channelStates.count {
-            channelStates[i].partial = ""
+    func togglePause() {
+        guard canControlTranscript, running || paused else { return }
+        busy = true
+        Task {
+            defer { busy = false }
+            if paused {
+                await start()
+                paused = !running
+            } else {
+                paused = true
+                await stop(discardPending: true)
+                status = "Paused"
+            }
         }
-        triggerLogs.removeAll()
+    }
+
+    func confirmClear() {
+        guard canControlTranscript else { return }
+        let alert = NSAlert()
+        alert.messageText = "Clear this session’s transcript?"
+        alert.informativeText = "Listening will stop and all transcript lines will be cleared for everyone. Rules and the activity log will be kept."
+        alert.addButton(withTitle: "Cancel")
+        alert.addButton(withTitle: "Clear")
+        guard alert.runModal() == .alertSecondButtonReturn, canControlTranscript else { return }
+        busy = true
+        Task {
+            defer { busy = false }
+            if running || !activeTranscribers.isEmpty { await stop(discardPending: true) }
+            clear()
+        }
+    }
+
+    func clear() {
+        guard !sharing.isViewer else { return }
+        wasRunningBeforeDisconnect = false
+        paused = false
+        resetTranscript()
+        for i in channelStates.indices { channelStates[i].partial = "" }
         lastTriggerBanner = nil
+        status = "Stopped"
         hasUnsavedChanges = true
     }
 
     private func start() async {
+        guard !sharing.isViewer else { return }
         guard let device else {
             status = "No input device selected"
             return
@@ -384,6 +444,8 @@ final class Model {
             targetConfigs = [fallback]
         }
 
+        captureGeneration = UUID()
+        let generation = captureGeneration
         // Release previous engines before reconnecting or replacing a stopped capture.
         for transcriber in activeTranscribers.values { await transcriber.finish() }
         activeTranscribers.removeAll()
@@ -398,11 +460,13 @@ final class Model {
                 activeTranscribers[config.id] = transcriber
                 try await transcriber.start(
                     onResult: { [weak self] text, final in
+                        guard self?.captureGeneration == generation else { return }
                         self?.channelHeard(config: config, text: text, final: final)
                     },
                     onError: { [weak self] error in
                         guard let self else { return }
                         Task { @MainActor in
+                            guard self.captureGeneration == generation else { return }
                             await self.stop()
                             self.status = "\(config.name) stopped: \(error.localizedDescription)"
                         }
@@ -455,7 +519,9 @@ final class Model {
         }
     }
 
-    private func stop() async {
+    private func stop(discardPending: Bool = false) async {
+        if discardPending { captureGeneration = UUID() }
+        phraseCoach.reset()
         capture.stop()
         stopMeterTimer()
         for i in 0..<channelStates.count {
@@ -467,11 +533,13 @@ final class Model {
         for transcriber in toFinish {
             await transcriber.finish()
         }
+        captureGeneration = UUID()
         running = false
         status = "Stopped"
     }
 
     private func channelHeard(config: ChannelConfig, text: String, final: Bool) {
+        guard !sharing.isViewer else { return }
         let trimmed = text.trimmingCharacters(in: .whitespacesAndNewlines)
         if final {
             if !trimmed.isEmpty {
@@ -487,9 +555,9 @@ final class Model {
                 hasUnsavedChanges = true
 
                 // Check keyword rules against this channel's recognized text
-                let matchedRules = keywordMatcher.match(text: trimmed, channelID: config.id, isFinal: true)
+                let matchedRules = keywordMatcher.match(text: trimmed, channelID: config.id, isFinal: true, excluding: phraseCoach.editing)
                 for rule in matchedRules {
-                    executeTrigger(rule: rule, channelName: config.name, channelIndex: config.channelIndex)
+                    executeTrigger(rule: rule, channelName: config.name, channelIndex: config.channelIndex, lineID: lines.last?.id)
                 }
             }
             if let idx = channelStates.firstIndex(where: { $0.id == config.id }) {
@@ -507,7 +575,8 @@ final class Model {
 
     // MARK: - Keyword Rule & Trigger Execution
 
-    public func executeTrigger(rule: KeywordRule, channelName: String? = nil, channelIndex: Int? = nil) {
+    public func executeTrigger(rule: KeywordRule, channelName: String? = nil, channelIndex: Int? = nil, lineID: UUID? = nil) {
+        guard !sharing.isViewer else { return }
         var actionDesc = ""
         var sent = true
 
@@ -554,11 +623,12 @@ final class Model {
         }
 
         let failure = sent ? nil : (midiEngine.lastError ?? "MIDI send failed")
-        let item = TriggerLogItem(
+        var item = TriggerLogItem(
             ruleKeyword: rule.keyword,
             description: failure.map { "NOT SENT (\($0)): \(actionDesc)" } ?? actionDesc,
             channelName: channelName
         )
+        item.lineID = lineID
         triggerLogs.insert(item, at: 0)
         hasUnsavedChanges = true
         if triggerLogs.count > 100 {
@@ -636,7 +706,8 @@ final class Model {
     }
 
     public func newSession() {
-        guard confirmDiscardChanges(action: "start a new session") else { return }
+        guard canControlTranscript, confirmDiscardChanges(action: "start a new session") else { return }
+        paused = false
         resetTranscript()
         for i in 0..<channelStates.count {
             channelStates[i].partial = ""
@@ -717,13 +788,14 @@ final class Model {
     }
 
     public func openURL(_ url: URL) {
-        guard confirmDiscardChanges(action: "open another session") else { return }
+        guard canControlTranscript, confirmDiscardChanges(action: "open another session") else { return }
         do {
             let data = try Data(contentsOf: url)
             let decoder = JSONDecoder()
             decoder.dateDecodingStrategy = .iso8601
             let session = try decoder.decode(LiveCueSession.self, from: data)
 
+            paused = false
             resetTranscript()
             lines = session.lines
             archiveOlderLines()
@@ -745,9 +817,16 @@ final class Model {
         }
     }
 
+    func sharedLines(from offset: Int, limit: Int) throws -> [Line] {
+        if offset >= archivedLineCount {
+            return Array(lines.dropFirst(offset - archivedLineCount).prefix(limit))
+        }
+        return try transcriptArchive.page(from: offset, limit: limit) + Array(lines.prefix(max(0, limit - (archivedLineCount - offset))))
+    }
+
     // MARK: - Export
 
     public func exportTranscript(format: ExportFormat) throws -> String {
-        TranscriptExporter.export(lines: try fullTranscript(), format: format, defaultChannel: "Comms")
+        TranscriptExporter.export(lines: sharing.isViewer ? sharing.remoteLines : try fullTranscript(), format: format, defaultChannel: "Comms")
     }
 }

@@ -26,8 +26,8 @@ struct NetworkMIDITest {
         let capture = PacketCapture()
         var destination: MIDIEndpointRef = 0
         var source: MIDIEndpointRef = 0
-        precondition(MIDIDestinationCreateWithBlock(client, "Network LiveCue virtual test output" as CFString, &destination, { @Sendable list, _ in capture.receive(list) }) == noErr)
-        precondition(MIDISourceCreate(client, "Network LiveCue virtual test input" as CFString, &source) == noErr)
+        precondition(MIDIDestinationCreateWithBlock(client, "Network LiveCue virtual regression" as CFString, &destination, { @Sendable list, _ in capture.receive(list) }) == noErr)
+        precondition(MIDISourceCreate(client, "Network LiveCue virtual regression" as CFString, &source) == noErr)
         defer {
             if destination != 0 { MIDIEndpointDispose(destination) }
             MIDIEndpointDispose(source)
@@ -74,7 +74,8 @@ struct NetworkMIDITest {
         precondition(ping.count == 7 && ping[0] == 0xF0 && ping[1] == 0x7D && ping[4] == 0x01, "ping bytes: \(ping)")
         var replyList = MIDIPacketList()
         let replyBytes: [UInt8] = [0xF0, 0x7D, 0x4C, 0x43, 0x02, ping[5], 0x01, 0x01, 0x01, 0xF7]
-        precondition(MIDIPacketListAdd(&replyList, MemoryLayout<MIDIPacketList>.size, MIDIPacketListInit(&replyList), 0, replyBytes.count, replyBytes) != nil)
+        let addedReply: UnsafeMutablePointer<MIDIPacket>? = MIDIPacketListAdd(&replyList, MemoryLayout<MIDIPacketList>.size, MIDIPacketListInit(&replyList), 0, replyBytes.count, replyBytes)
+        precondition(addedReply != nil)
         precondition(MIDIReceived(source, &replyList) == noErr)
         let reply = await pending.value
         precondition(reply?.wingFound == true && reply?.version == "1.1", "reply: \(String(describing: reply))")
@@ -92,6 +93,35 @@ struct NetworkMIDITest {
         precondition(flashed == [0xB5, 0x10, 64, 0xB5, 0x10, 0, 0xB5, 0x10, 64, 0xB5, 0x10, 0], "flash bytes: \(flashed)")
         precondition(!engine.isLampFlashing)
         print("PASS: custom flash pattern (2 flashes, 50% brightness) played and ended OFF")
+
+        // Give a virtual source and destination the same display name, like
+        // the two sides of an actual RTP session and a USB MIDI entity.
+        var wingInput: MIDIEndpointRef = 0
+        var wingOutput: MIDIEndpointRef = 0
+        let wingCapture = PacketCapture()
+        let wingName = "Virtual WING bridge regression" as CFString
+        precondition(MIDISourceCreate(client, wingName, &wingInput) == noErr)
+        precondition(MIDIDestinationCreateWithBlock(client, wingName, &wingOutput, { @Sendable list, _ in wingCapture.receive(list) }) == noErr)
+        defer { MIDIEndpointDispose(wingInput); MIDIEndpointDispose(wingOutput) }
+        var wingID: MIDIUniqueID = 0
+        MIDIObjectGetIntegerProperty(wingOutput, kMIDIPropertyUniqueID, &wingID)
+        let previousWing = UserDefaults.standard.object(forKey: "LiveCueBridgeWingID")
+        defer { UserDefaults.standard.set(previousWing, forKey: "LiveCueBridgeWingID") }
+        engine.refreshMIDIPorts()
+        engine.bridgeWingID = wingID
+        engine.bridgeEnabled = true
+        precondition(engine.bridgeStatus.contains("↔"), engine.bridgeStatus)
+        let beforeReturn = capture.bytes.count
+        precondition(MIDIReceived(source, &list) == noErr)
+        precondition(MIDIReceived(wingInput, &list) == noErr)
+        try await Task.sleep(for: .milliseconds(200))
+        precondition(wingCapture.bytes == received && Array(capture.bytes.dropFirst(beforeReturn)) == received)
+        precondition(engine.forwardedMessages == 1 && engine.returnedMessages == 1)
+        engine.bridgeEnabled = false
+        precondition(MIDIReceived(source, &list) == noErr && MIDIReceived(wingInput, &list) == noErr)
+        try await Task.sleep(for: .milliseconds(150))
+        precondition(engine.forwardedMessages == 1 && engine.returnedMessages == 1)
+        print("PASS: virtual RTP and WING endpoints exchanged both directions and stopped when switched off")
 
         // A rename must preserve the unique-ID selection and input subscription.
         precondition(MIDIObjectSetStringProperty(destination, kMIDIPropertyName, "Network Renamed virtual test output" as CFString) == noErr)

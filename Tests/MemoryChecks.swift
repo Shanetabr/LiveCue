@@ -47,7 +47,7 @@ func liveAudioOverflowClosesQueueAndReportsFailure() async throws {
     let (stream, feed) = AsyncStream<AnalyzerInput>.makeStream(bufferingPolicy: .bufferingOldest(32))
     let failures = OverflowCount()
     let sink = AudioSink(feed: feed, onOverflow: { failures.increment() })
-    let format = try require(AVAudioFormat(standardFormatWithSampleRate: 16_000, channels: 1))
+    let format = try require(AVAudioFormat(commonFormat: .pcmFormatInt16, sampleRate: 16_000, channels: 1, interleaved: false))
     for _ in 0..<1000 {
         let buffer = try require(AVAudioPCMBuffer(pcmFormat: format, frameCapacity: 4096))
         buffer.frameLength = 4096

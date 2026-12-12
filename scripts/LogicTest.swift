@@ -1,6 +1,6 @@
 // Checks keyword matching and the bridge ping format without audio or MIDI hardware.
 //   swiftc -parse-as-library -swift-version 6 Sources/Talkback/KeywordMatcher.swift \
-//     Sources/Talkback/KeywordRule.swift Sources/Talkback/MIDIEngine.swift \
+//     Sources/Talkback/KeywordRule.swift Sources/Talkback/PhraseVoice.swift Sources/Talkback/MIDIEngine.swift \
 //     Sources/Talkback/MIDIWire.swift scripts/LogicTest.swift -o /tmp/livecue-logic && /tmp/livecue-logic
 import Foundation
 
@@ -27,6 +27,25 @@ struct LogicTest {
         check(m("Cue 10.5 go", "cue 10.5", .contains), "decimal cue numbers stay together")
         check(m("Don’t stop", "don't stop", .contains), "curly and straight apostrophes match")
         check(!m("anything", "", .contains), "an empty keyword never matches")
+
+        let take: PhraseTake = (0..<24).map { frame in
+            (0..<16).map { band in band == frame * 16 / 24 ? 1 : 0 }
+        }
+        check(PhraseVoice(Array(repeating: take, count: 5)) == nil, "five takes cannot complete enrollment")
+        if var profile = PhraseVoice(Array(repeating: take, count: 6)) {
+            check(profile.matches(take), "complete acoustic template triggers")
+            check(!profile.matches(Array(take.reversed())), "reversed phrase is rejected")
+            check(!profile.live, "new profile starts in rehearsal")
+            var rule = KeywordRule(keyword: "Front of House", action: .flashWindow)
+            profile.live = true
+            rule.phraseVoice = profile
+            let matcher = KeywordMatcher(rules: [rule])
+            check(matcher.match(text: rule.keyword, channelID: nil, isFinal: true).isEmpty, "live voice rule cannot also fire from transcript")
+            let decoded = try? JSONDecoder().decode(KeywordRule.self, from: JSONEncoder().encode(rule))
+            check(decoded == rule, "voice settings round-trip with rule")
+        } else {
+            check(false, "six valid takes should complete enrollment")
+        }
 
         let ping = BridgePing.ping(nonce: 0x2A)
         check(ping == [0xF0, 0x7D, 0x4C, 0x43, 0x01, 0x2A, 0xF7], "ping bytes match the bridge")

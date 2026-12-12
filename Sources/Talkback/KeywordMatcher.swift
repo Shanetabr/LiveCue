@@ -13,7 +13,7 @@ class KeywordMatcher {
     
     // Called by Model when new transcript text arrives (both partial and final)
     // Returns the list of rules that matched (so the caller can fire the actions)
-    func match(text: String, channelID: UUID?, isFinal: Bool) -> [KeywordRule] {
+    func match(text: String, channelID: UUID?, isFinal: Bool, excluding: UUID? = nil) -> [KeywordRule] {
         // Only trigger on final text by default (partial text causes jitter)
         // For now, we strictly only match on final text.
         // If rules opt-in to partial matching later, we can check it here.
@@ -24,7 +24,7 @@ class KeywordMatcher {
         let now = Date()
         var matchedRules: [KeywordRule] = []
         
-        for rule in rules where rule.enabled {
+        for rule in rules where rule.enabled && rule.id != excluding && rule.phraseVoice?.live != true {
             // Check channel filter
             if let filter = rule.channelFilter, filter != channelID {
                 continue

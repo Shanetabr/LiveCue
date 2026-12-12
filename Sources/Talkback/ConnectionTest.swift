@@ -15,7 +15,7 @@ final class ConnectionTest {
 
     enum Fix: Equatable {
         case openAudioMIDISetup
-        case getBridgeInstaller
+        case bridgeSetup
     }
 
     struct Step: Identifiable, Equatable {
@@ -29,7 +29,7 @@ final class ConnectionTest {
     private(set) var steps: [Step] = []
     private(set) var isRunning = false
     private(set) var finishedAt: Date?
-    var installerMessage: String?
+    var bridgeInstructions: String?
 
     private let midi: MIDIEngine
 
@@ -104,7 +104,7 @@ final class ConnectionTest {
         guard let output = midi.networkOutputs.first(where: { $0.id == midi.selectedNetworkOutputID }) else {
             let detail = midi.networkOutputs.isEmpty
                 ? "This Mac has no network MIDI session turned on. Open Audio MIDI Setup → Window → Show MIDI Studio → Network, turn on a session, and connect the audio MacBook to it."
-                : "Pick the network session to send to in the Network MIDI tab."
+                : "Pick the network session to send to in LiveCue Settings."
             set("session", .failed, detail, fix: midi.networkOutputs.isEmpty ? .openAudioMIDISetup : nil)
             for id in ["audioMac", "bridge", "wing", "lamp"] { set(id, .skipped, "Skipped until network MIDI is set up.") }
             finishedAt = Date()
@@ -135,7 +135,7 @@ final class ConnectionTest {
                 return
             }
         } else {
-            set("bridge", .failed, "No answer from the audio MacBook. Check that it's on and logged in, connected to this Mac in Audio MIDI Setup → Network, and running Bridge Connector (WING Lamp Bridge 1.1 or newer). The old WING Lamp Bridge 1.0 can still flash the lamp but can't answer this test, so the lamp is tried anyway.", fix: .getBridgeInstaller)
+            set("bridge", .failed, "No answer from the audio MacBook. Check that it's on and logged in, connected to this Mac in Audio MIDI Setup → Network, and that LiveCue’s MIDI Bridge switch is on.", fix: .bridgeSetup)
             set("wing", .skipped, "Unknown without an answer from the bridge.")
         }
 
@@ -165,9 +165,9 @@ final class ConnectionTest {
         } else {
             let bridgeOK = steps.first { $0.id == "bridge" }?.state == .passed
             set("lamp", .failed, bridgeOK
-                ? "The bridge got the message but the lamp didn't flash. On the WING, check Setup → MIDI → Custom Controls is set to USB, and Layer 2, encoder 1 is set to Lamp Brightness. On the audio MacBook, click the lamp icon in the menu bar and choose Flash lamp for 3 seconds."
-                : "The lamp didn't flash and the bridge didn't answer. Install Bridge Connector on the audio MacBook, then test again.",
-                fix: bridgeOK ? nil : .getBridgeInstaller)
+                ? "The bridge got the message but the lamp didn't flash. On the WING, check Setup → MIDI → Custom Controls is set to USB, and Layer 2, encoder 1 is set to Lamp Brightness. Check To WING activity in the audio MacBook’s MIDI Bridge menu."
+                : "The lamp didn't flash and the bridge didn't answer. Enable MIDI Bridge in LiveCue on the audio MacBook, then test again.",
+                fix: bridgeOK ? nil : .bridgeSetup)
         }
     }
 
@@ -175,26 +175,9 @@ final class ConnectionTest {
         switch fix {
         case .openAudioMIDISetup:
             NSWorkspace.shared.open(URL(fileURLWithPath: "/System/Applications/Utilities/Audio MIDI Setup.app"))
-        case .getBridgeInstaller:
-            installerMessage = Self.saveBridgeInstaller()
+        case .bridgeSetup:
+            bridgeInstructions = "On the Mac plugged into the console, open LiveCue Settings and choose the RTP-MIDI session and WING USB port. Turn off the standalone lamp bridge and leave Audio MIDI Setup’s Live routings blank. Click ↔ in the menu bar and enable MIDI Bridge."
         }
     }
 
-    /// Copies the bridge installer bundled inside LiveCue to Downloads and shows it in
-    /// Finder, ready for AirDrop or a USB stick to the audio MacBook.
-    static func saveBridgeInstaller() -> String {
-        guard let source = Bundle.main.url(forResource: "BridgeConnector", withExtension: "zip") else {
-            return "This copy of LiveCue doesn't include the bridge installer. Build LiveCue with build.sh."
-        }
-        let downloads = FileManager.default.urls(for: .downloadsDirectory, in: .userDomainMask)[0]
-        let target = downloads.appendingPathComponent("BridgeConnector.zip")
-        do {
-            if FileManager.default.fileExists(atPath: target.path) { try FileManager.default.removeItem(at: target) }
-            try FileManager.default.copyItem(at: source, to: target)
-            NSWorkspace.shared.activateFileViewerSelecting([target])
-            return "Saved BridgeConnector.zip to Downloads. AirDrop it or copy it to the audio MacBook, unzip it, drag Bridge Connector to Applications, then right-click it and choose Open."
-        } catch {
-            return "Couldn't save the installer: \(error.localizedDescription)"
-        }
-    }
 }

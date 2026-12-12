@@ -1,12 +1,6 @@
 import SwiftUI
 import AppKit
 
-// Ableton Live Theme Colors
-private let abletonBg = Color(red: 0.11, green: 0.11, blue: 0.11)
-private let abletonCard = Color(red: 0.20, green: 0.20, blue: 0.20)
-private let abletonBorder = Color(red: 0.28, green: 0.28, blue: 0.28)
-private let abletonMint = Color(red: 0.0, green: 0.90, blue: 0.46)     // #00E575
-
 struct ExportSheet: View {
     var model: Model
     @Binding var isPresented: Bool
@@ -20,13 +14,8 @@ struct ExportSheet: View {
 
     var body: some View {
         VStack(spacing: 16) {
-            HStack {
-                Text("EXPORT SHOW TRANSCRIPT")
-                    .font(.system(size: 15, weight: .heavy, design: .monospaced))
-                    .foregroundStyle(.white)
-                Spacer()
-            }
-
+            Text("Export transcript").font(.title3.bold()).frame(maxWidth: .infinity, alignment: .leading)
+            Divider()
             Picker("Format", selection: $selectedFormat) {
                 ForEach(ExportFormat.allCases) { format in
                     Text(format.rawValue).tag(format)
@@ -36,20 +25,20 @@ struct ExportSheet: View {
             .padding(.horizontal)
 
             VStack(alignment: .leading, spacing: 6) {
-                Text("PREVIEW (\(exportedLineCount) LINES):")
-                    .font(.system(size: 10, weight: .bold, design: .monospaced))
+                Text("Preview · \(exportedLineCount) lines:")
+                    .font(.callout)
                     .foregroundStyle(Color(white: 0.6))
 
                 ScrollView {
                     Text(exportError ?? (exportedContent.isEmpty ? "(Transcript is empty)" : exportedContent))
-                        .font(.system(size: 12, design: .monospaced))
+                        .font(.body)
                         .foregroundStyle(Color(white: 0.9))
                         .frame(maxWidth: .infinity, alignment: .leading)
                         .padding(10)
                 }
                 .background(Color.black.opacity(0.6))
                 .cornerRadius(4)
-                .overlay(RoundedRectangle(cornerRadius: 4).stroke(abletonBorder, lineWidth: 1))
+                .overlay(RoundedRectangle(cornerRadius: 4).stroke(Color.secondary.opacity(0.25), lineWidth: 1))
                 .frame(height: 220)
             }
             .padding(.horizontal)
@@ -63,12 +52,12 @@ struct ExportSheet: View {
                 Spacer()
 
                 if copiedNotice {
-                    Text("COPIED TO CLIPBOARD")
-                        .font(.system(size: 11, weight: .bold, design: .monospaced))
-                        .foregroundStyle(abletonMint)
+                    Text("Copied")
+                        .font(.callout)
+                        .foregroundStyle(Color.green)
                 }
 
-                Button("COPY CLIPBOARD") {
+                Button("Copy") {
                     let pasteboard = NSPasteboard.general
                     pasteboard.clearContents()
                     pasteboard.setString(exportedContent, forType: .string)
@@ -77,22 +66,12 @@ struct ExportSheet: View {
                         copiedNotice = false
                     }
                 }
-                .font(.system(size: 12, weight: .bold, design: .monospaced))
-                .foregroundStyle(.white)
-                .padding(.horizontal, 12)
-                .padding(.vertical, 7)
-                .background(abletonCard)
-                .cornerRadius(4)
-                .overlay(RoundedRectangle(cornerRadius: 4).stroke(abletonBorder, lineWidth: 1))
                 .disabled(exportedContent.isEmpty || exportError != nil)
 
-                Button("SAVE FILE…") {
+                Button("Save file…") {
                     saveToFile()
                 }
                 .buttonStyle(.borderedProminent)
-                .tint(abletonMint)
-                .foregroundStyle(.black)
-                .font(.system(size: 12, weight: .bold, design: .monospaced))
                 .disabled(exportedContent.isEmpty || exportError != nil)
             }
             .padding(.horizontal)
@@ -101,16 +80,18 @@ struct ExportSheet: View {
         .padding(16)
         .frame(minWidth: 540, minHeight: 400)
         .onAppear { refreshExport() }
+        .onChange(of: model.transcriptEpoch) { refreshExport() }
+        .onChange(of: model.sharing.remoteLines.first?.id) { refreshExport() }
         .onChange(of: selectedFormat) { _, _ in
             refreshExport()
         }
-        .background(abletonBg)
+        .sessionStyle()
     }
 
     private func refreshExport() {
         do {
             exportedContent = try model.exportTranscript(format: selectedFormat)
-            exportedLineCount = model.transcriptLineCount
+            exportedLineCount = model.sharing.isViewer ? model.sharing.remoteLines.count : model.transcriptLineCount
             exportError = nil
         } catch {
             exportedContent = ""
@@ -131,5 +112,15 @@ struct ExportSheet: View {
             try? exportedContent.write(to: url, atomically: true, encoding: .utf8)
             isPresented = false
         }
+    }
+}
+
+
+struct ExportWindow: View {
+    var model: Model
+    @Environment(\.dismissWindow) private var dismissWindow
+    var body: some View {
+        ExportSheet(model: model, isPresented: Binding(get: { true }, set: { if !$0 { dismissWindow(id: "export") } }))
+            .preferredColorScheme(.dark)
     }
 }

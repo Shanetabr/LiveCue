@@ -5,6 +5,7 @@ public struct TriggerLogItem: Identifiable, Codable, Sendable {
     public let timestamp: Date
     public let ruleKeyword: String
     public let description: String
+    public var lineID: UUID? = nil
     public let channelName: String?
 
     public init(id: UUID = UUID(), timestamp: Date = Date(), ruleKeyword: String, description: String, channelName: String? = nil) {

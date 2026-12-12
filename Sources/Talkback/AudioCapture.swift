@@ -7,8 +7,9 @@ import Foundation
 /// Takes one channel out of a buffer and converts it to the format the
 /// speech engine wants. Used for the live input and for the file check.
 final class ChannelFeeder: @unchecked Sendable {
+    let phraseInput = PhraseInput()
     private let channel: Int
-    private let target: AVAudioFormat
+    private let target: AVAudioFormat?
     private var mono: AVAudioFormat?
     private var converter: AVAudioConverter?
     private var monoBuffer: AVAudioPCMBuffer?
@@ -18,7 +19,7 @@ final class ChannelFeeder: @unchecked Sendable {
     private var _gain: Float = 1
     private var lock = os_unfair_lock()
 
-    init(channel: Int, target: AVAudioFormat, gainDB: Double = 0) {
+    init(channel: Int, target: AVAudioFormat?, gainDB: Double = 0) {
         self.channel = channel
         self.target = target
         self._gain = Self.linear(gainDB)
@@ -72,11 +73,11 @@ final class ChannelFeeder: @unchecked Sendable {
         if mono == nil || mono!.sampleRate != buffer.format.sampleRate {
             mono = AVAudioFormat(commonFormat: .pcmFormatFloat32, sampleRate: buffer.format.sampleRate,
                                  channels: 1, interleaved: false)
-            converter = mono.flatMap { AVAudioConverter(from: $0, to: target) }
+            if let target { converter = mono.flatMap { AVAudioConverter(from: $0, to: target) } }
             converter?.primeMethod = .none
             monoBuffer = nil
         }
-        guard let mono, let converter else { return nil }
+        guard let mono else { return nil }
         if monoBuffer == nil || monoBuffer!.frameCapacity < buffer.frameLength {
             monoBuffer = AVAudioPCMBuffer(pcmFormat: mono, frameCapacity: buffer.frameLength)
         }
@@ -101,9 +102,11 @@ final class ChannelFeeder: @unchecked Sendable {
         }
         var after: Float = 0
         vDSP_maxmgv(dest, 1, &after, vDSP_Length(frames))
+        phraseInput.offer(dest, count: frames, rate: mono.sampleRate)
         one.frameLength = buffer.frameLength
         setPeaks(after, before)
 
+        guard let target, let converter else { return nil } // Training needs only the gained PCM.
         let capacity = AVAudioFrameCount(Double(frames) * target.sampleRate / mono.sampleRate) + 64
         guard let out = AVAudioPCMBuffer(pcmFormat: target, frameCapacity: capacity) else { return nil }
 
@@ -159,6 +162,12 @@ public final class AudioCapture: @unchecked Sendable {
     private var strongestInput = 0
     public private(set) var openedFormat = ""
 
+    func phraseInput(for id: UUID) -> PhraseInput? {
+        os_unfair_lock_lock(&lock)
+        defer { os_unfair_lock_unlock(&lock) }
+        return feederMap[id]?.phraseInput
+    }
+
     public func inputDiagnostics() -> (buffers: UInt64, strongestInput: Int, peak: Float) {
         os_unfair_lock_lock(&lock)
         defer { os_unfair_lock_unlock(&lock) }
@@ -179,8 +188,16 @@ public final class AudioCapture: @unchecked Sendable {
 
     /// Multi-channel capture method. Feeds multiple channels from a single AVAudioEngine tap.
     public func startMulti(device: AudioDeviceID, targets: [ChannelTarget]) throws {
+        try start(device: device, targets: targets, training: nil)
+    }
+
+    func startTraining(device: AudioDeviceID, channel: ChannelConfig) throws {
+        try start(device: device, targets: [], training: channel)
+    }
+
+    private func start(device: AudioDeviceID, targets: [ChannelTarget], training: ChannelConfig?) throws {
         stop()
-        guard !targets.isEmpty else { return }
+        guard training != nil || !targets.isEmpty else { return }
 
         self.currentDevice = device
         self.currentTargets = targets
@@ -243,11 +260,21 @@ public final class AudioCapture: @unchecked Sendable {
 
         struct FeederBinding: @unchecked Sendable {
             let feeder: ChannelFeeder
-            let sink: AudioSink
+            let sink: AudioSink?
         }
 
         var map: [UUID: ChannelFeeder] = [:]
         var bindings: [FeederBinding] = []
+
+        if let training {
+            guard (0..<Int(channelCount)).contains(training.channelIndex) else {
+                throw Failure(errorDescription: "Training input unavailable. Check the device and channel.")
+            }
+            let feeder = ChannelFeeder(channel: training.channelIndex, target: nil, gainDB: training.gainDB)
+            _ = feeder.phraseInput.drain(enabled: true)
+            map[training.id] = feeder
+            bindings.append(FeederBinding(feeder: feeder, sink: nil))
+        }
 
         for target in targets {
             let feeder = ChannelFeeder(channel: target.channel, target: target.target, gainDB: target.gainDB)
@@ -286,7 +313,7 @@ public final class AudioCapture: @unchecked Sendable {
 
             for binding in bindings {
                 if let out = binding.feeder.feed(buffer) {
-                    binding.sink.send(out)
+                    binding.sink?.send(out)
                 }
             }
         }

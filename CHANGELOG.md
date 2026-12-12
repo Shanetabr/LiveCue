@@ -1,5 +1,13 @@
 # Update log
 
+## 2.0.0 (Dec 12, 2026) · v2
+
+- Replaced the tabbed workspace with a transcript, compact meters and a collapsible Rules sidebar. Audio and MIDI setup now live in Settings.
+- Added six-take phrase training, rehearsal detection and opt-in live triggering. Training can open a mic while stopped or paused. Fixed an empty input picker and first-buffer interruptions.
+- Added a two-way RTP-MIDI to WING USB bridge with a menu bar switch and traffic counters.
+- Added local session sharing with a master and read-only viewers. Pause keeps completed lines. Confirming Clear resets shared transcript history while preserving rules and activity.
+- Added [illustrated setup instructions](docs/README.md) and regression checks for training and sharing.
+
 ## 1.5.1 (Dec 6, 2026)
 
 **Bridge Connector 1.0.1** (audio MacBook).

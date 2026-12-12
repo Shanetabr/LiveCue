@@ -1,109 +1,63 @@
 import SwiftUI
 
-// Ableton Live Theme Colors
-private let abletonBg = Color(red: 0.11, green: 0.11, blue: 0.11)
-private let abletonSurface = Color(red: 0.16, green: 0.16, blue: 0.16)
-private let abletonCard = Color(red: 0.20, green: 0.20, blue: 0.20)
-private let abletonBorder = Color(red: 0.28, green: 0.28, blue: 0.28)
-private let abletonMint = Color(red: 0.0, green: 0.90, blue: 0.46)     // #00E575
-private let abletonAmber = Color(red: 1.0, green: 0.65, blue: 0.10)    // #FFA71A
-private let abletonYellow = Color(red: 1.0, green: 0.84, blue: 0.0)    // #FFD600
-private let abletonCyan = Color(red: 0.0, green: 0.82, blue: 1.0)      // #00D2FF
-
 struct KeywordRulesView: View {
     var model: Model
     @State private var showingAddSheet = false
+    @State private var trainingRule: KeywordRule?
     @State private var editingRule: KeywordRule?
 
     var body: some View {
         VStack(spacing: 0) {
-            // Ableton Header bar
             HStack {
-                VStack(alignment: .leading, spacing: 2) {
-                    Text("KEYWORD & SHOW CONTROL RULES")
-                        .font(.system(size: 15, weight: .heavy, design: .monospaced))
-                        .foregroundStyle(.white)
-                    Text("Fire Network MIDI cues and visual alerts when spoken words are recognized")
-                        .font(.caption)
-                        .foregroundStyle(.secondary)
-                }
+                Text("Cue rules").font(.title3.bold())
                 Spacer()
-                Button("WING FOH PRESET") {
-                    if !model.keywordMatcher.rules.contains(where: { $0.action == .wingLampFlash && $0.keyword.lowercased() == "front of house" }) {
-                        model.keywordMatcher.rules.append(KeywordRule(keyword: "Front of House", action: .wingLampFlash, cooldownSeconds: 3.2))
-                        model.saveConfig()
-                    }
-                }
-                Button {
-                    showingAddSheet = true
-                } label: {
-                    HStack(spacing: 4) {
-                        Image(systemName: "plus")
-                        Text("NEW RULE")
-                    }
-                    .font(.system(size: 12, weight: .bold, design: .monospaced))
-                    .padding(.horizontal, 10)
-                    .padding(.vertical, 6)
-                    .background(abletonMint)
-                    .foregroundStyle(.black)
-                    .cornerRadius(4)
-                }
-                .buttonStyle(.plain)
-            }
-            .padding(.horizontal, 16)
-            .padding(.vertical, 12)
-            .background(abletonSurface)
-            .overlay(Rectangle().frame(height: 1).foregroundStyle(abletonBorder), alignment: .bottom)
-
+                Button("WING FOH preset") {
+                    model.keywordMatcher.rules.append(KeywordRule(keyword: "Front of House", action: .wingLampFlash, cooldownSeconds: 3.2))
+                    saveRules()
+                }.disabled(model.keywordMatcher.rules.contains { $0.action == .wingLampFlash && $0.keyword.lowercased() == "front of house" })
+                Button("Add rule…") { showingAddSheet = true }
+            }.padding(18)
+            Divider()
             if model.keywordMatcher.rules.isEmpty {
-                VStack(spacing: 14) {
-                    Image(systemName: "bolt.slash.fill")
-                        .font(.system(size: 40))
-                        .foregroundStyle(abletonAmber)
-                    Text("NO KEYWORD RULES DEFINED")
-                        .font(.system(size: 15, weight: .bold, design: .monospaced))
-                        .foregroundStyle(.white)
-                    Text("Add rules to trigger network MIDI cues (Note, CC, Program Change, MSC) or screen flashes when specific cues are spoken on stage or comms.")
-                        .font(.system(size: 13))
-                        .foregroundStyle(.secondary)
-                        .multilineTextAlignment(.center)
-                        .frame(maxWidth: 420)
-                    Button("LOAD DEFAULT SHOW RULES") {
+                ContentUnavailableView {
+                    Label("No cue rules", systemImage: "bolt")
+                } actions: {
+                    Button("Load default rules") {
                         model.keywordMatcher.rules = AppConfig.default.rules
-                        model.saveConfig()
+                        saveRules()
                     }
-                    .buttonStyle(.borderedProminent)
-                    .tint(abletonMint)
-                    .foregroundStyle(.black)
                 }
-                .frame(maxWidth: .infinity, maxHeight: .infinity)
-                .padding()
             } else {
                 ScrollView {
-                    VStack(spacing: 10) {
+                    LazyVStack(spacing: 0) {
                         ForEach(model.keywordMatcher.rules) { rule in
                             ruleRow(rule)
+                            Divider()
                         }
-                    }
-                    .padding(14)
+                    }.padding(.horizontal, 18)
                 }
             }
         }
-        .background(abletonBg)
+        .frame(minWidth: 640, minHeight: 360)
         .sheet(isPresented: $showingAddSheet) {
             RuleEditSheet(channels: model.channels, onSave: { newRule in
                 model.keywordMatcher.rules.append(newRule)
-                model.saveConfig()
+                saveRules()
                 showingAddSheet = false
             }, onCancel: {
                 showingAddSheet = false
             })
         }
+        .sheet(item: $trainingRule, onDismiss: { model.phraseCoach.reset() }) { rule in
+            PhraseTrainingView(model: model, rule: rule).sessionStyle()
+        }
         .sheet(item: $editingRule) { rule in
             RuleEditSheet(initialRule: rule, channels: model.channels, onSave: { updated in
                 if let idx = model.keywordMatcher.rules.firstIndex(where: { $0.id == updated.id }) {
-                    model.keywordMatcher.rules[idx] = updated
-                    model.saveConfig()
+                    var revised = updated
+                    if revised.keyword == rule.keyword { revised.phraseVoice = rule.phraseVoice }
+                    model.keywordMatcher.rules[idx] = revised
+                    saveRules()
                 }
                 editingRule = nil
             }, onCancel: {
@@ -112,139 +66,42 @@ struct KeywordRulesView: View {
         }
     }
 
+    private func saveRules() {
+        model.hasUnsavedChanges = true
+        model.saveConfig()
+    }
+
     private func ruleRow(_ rule: KeywordRule) -> some View {
-        HStack(spacing: 14) {
-            // Ableton-style Toggle Button
-            Button {
-                if let idx = model.keywordMatcher.rules.firstIndex(where: { $0.id == rule.id }) {
-                    model.keywordMatcher.rules[idx].enabled.toggle()
-                    model.saveConfig()
-                }
-            } label: {
-                ZStack {
-                    RoundedRectangle(cornerRadius: 3)
-                        .fill(rule.enabled ? abletonYellow : Color(white: 0.15))
-                        .frame(width: 26, height: 26)
-                    Image(systemName: "bolt.fill")
-                        .font(.system(size: 12, weight: .bold))
-                        .foregroundStyle(rule.enabled ? .black : Color(white: 0.45))
-                }
-            }
-            .buttonStyle(.plain)
-
-            VStack(alignment: .leading, spacing: 4) {
-                HStack(spacing: 8) {
-                    Text("\"\(rule.keyword)\"")
-                        .font(.system(size: 16, weight: .heavy))
-                        .foregroundStyle(rule.enabled ? .white : Color(white: 0.45))
-
-                    Text(rule.matchMode.rawValue.uppercased())
-                        .font(.system(size: 9, weight: .heavy, design: .monospaced))
-                        .padding(.horizontal, 6)
-                        .padding(.vertical, 2)
-                        .background(Color.blue.opacity(0.35))
-                        .cornerRadius(3)
-
-                    // Channel Filter Tag
-                    if let filterID = rule.channelFilter,
-                       let ch = model.channels.first(where: { $0.id == filterID }) {
-                        let chColor = Color(hex: ch.colorHex) ?? .gray
-                        Text(ch.name.uppercased())
-                            .font(.system(size: 9, weight: .heavy, design: .monospaced))
-                            .foregroundStyle(.black)
-                            .padding(.horizontal, 6)
-                            .padding(.vertical, 2)
-                            .background(chColor)
-                            .cornerRadius(3)
-                    } else {
-                        Text("ALL TRACKS")
-                            .font(.system(size: 9, weight: .heavy, design: .monospaced))
-                            .foregroundStyle(Color(white: 0.75))
-                            .padding(.horizontal, 5)
-                            .padding(.vertical, 2)
-                            .background(Color(white: 0.16))
-                            .cornerRadius(3)
-                    }
-
-                    if rule.followAudioChannel {
-                        Text("DYNAMIC MIDI CH")
-                            .font(.system(size: 9, weight: .heavy, design: .monospaced))
-                            .foregroundStyle(.black)
-                            .padding(.horizontal, 6)
-                            .padding(.vertical, 2)
-                            .background(abletonMint)
-                            .cornerRadius(3)
-                    }
-
-                    if rule.caseSensitive {
-                        Text("Aa")
-                            .font(.system(size: 9, weight: .heavy, design: .monospaced))
-                            .padding(.horizontal, 4)
-                            .padding(.vertical, 2)
-                            .background(Color.purple.opacity(0.35))
-                            .cornerRadius(3)
-                    }
-
-                    Text("\(String(format: "%.1fs", rule.cooldownSeconds)) cd")
-                        .font(.system(size: 10, design: .monospaced))
-                        .foregroundStyle(Color(white: 0.55))
-                }
-
+        let channel = model.channels.first { $0.id == rule.channelFilter }
+        return HStack(spacing: 12) {
+            VStack(alignment: .leading, spacing: 5) {
+                Text(rule.keyword).font(.headline)
                 Text(actionDescription(rule.action, followAudioCh: rule.followAudioChannel))
-                    .font(.system(size: 12, design: .monospaced))
-                    .foregroundStyle(abletonAmber)
-            }
-
-            Spacer()
-
-            // Ableton Test Button
-            Button {
-                model.testRule(rule)
-            } label: {
-                Text("TEST")
-                    .font(.system(size: 11, weight: .bold, design: .monospaced))
-                    .foregroundStyle(.white)
-                    .padding(.horizontal, 10)
-                    .padding(.vertical, 6)
-                    .background(Color(white: 0.22))
-                    .cornerRadius(4)
-            }
-            .buttonStyle(.plain)
-
-            // Edit
-            Button {
-                editingRule = rule
-            } label: {
-                Image(systemName: "pencil")
-                    .font(.system(size: 13))
-                    .foregroundStyle(Color(white: 0.7))
-                    .frame(width: 28, height: 28)
-                    .background(Color(white: 0.16))
-                    .cornerRadius(4)
-            }
-            .buttonStyle(.plain)
-
-            // Delete
-            Button {
-                if let idx = model.keywordMatcher.rules.firstIndex(where: { $0.id == rule.id }) {
-                    model.keywordMatcher.rules.remove(at: idx)
-                    model.saveConfig()
+                Text([channel?.name ?? (rule.channelFilter == nil ? "All channels" : "Missing channel"),
+                      rule.matchMode.rawValue.capitalized, rule.caseSensitive ? "Case sensitive" : nil,
+                      String(format: "%.1f s cooldown", rule.cooldownSeconds)].compactMap { $0 }.joined(separator: " · "))
+                    .font(.caption).foregroundStyle(.secondary)
+                if let voice = rule.phraseVoice {
+                    Text((voice.live ? "Voice trigger" : "Voice rehearsal") + (model.phraseCoach.lastMatch[rule.id].map { " · Last heard " + $0 } ?? ""))
+                        .font(.caption).foregroundStyle(.secondary)
                 }
-            } label: {
-                Image(systemName: "trash")
-                    .font(.system(size: 13))
-                    .foregroundStyle(Color.red.opacity(0.85))
-                    .frame(width: 28, height: 28)
-                    .background(Color(white: 0.16))
-                    .cornerRadius(4)
-            }
-            .buttonStyle(.plain)
-        }
-        .padding(12)
-        .background(abletonCard)
-        .cornerRadius(6)
-        .overlay(RoundedRectangle(cornerRadius: 6).stroke(abletonBorder, lineWidth: 1))
-        .opacity(rule.enabled ? 1.0 : 0.5)
+            }.frame(maxWidth: .infinity, alignment: .leading)
+            Button(rule.phraseVoice == nil ? "Train voice…" : "Voice settings…") { trainingRule = rule }
+                .disabled(model.busy || model.sharing.isViewer)
+            Button("Test") { model.testRule(rule) }
+            Button("Edit…") { editingRule = rule }
+            Menu {
+                Button("Delete rule", role: .destructive) {
+                    model.keywordMatcher.rules.removeAll { $0.id == rule.id }
+                    saveRules()
+                }
+            } label: { Image(systemName: "ellipsis.circle") }.menuStyle(.borderlessButton).fixedSize()
+            Toggle(rule.keyword, isOn: Binding(get: { rule.enabled }, set: { enabled in
+                guard let index = model.keywordMatcher.rules.firstIndex(where: { $0.id == rule.id }) else { return }
+                model.keywordMatcher.rules[index].enabled = enabled
+                saveRules()
+            })).labelsHidden().tint(.green).controlSize(.small)
+        }.padding(.vertical, 15)
     }
 
     private func actionDescription(_ action: TriggerAction, followAudioCh: Bool) -> String {
@@ -324,21 +181,12 @@ struct RuleEditSheet: View {
 
     var body: some View {
         VStack(spacing: 16) {
-            HStack {
-                VStack(alignment: .leading, spacing: 2) {
-                    Text(initialRule == nil ? "NEW KEYWORD RULE" : "EDIT KEYWORD RULE")
-                        .font(.system(size: 15, weight: .heavy, design: .monospaced))
-                        .foregroundStyle(.white)
-                    Text("Map spoken cues to network MIDI or visual triggers")
-                        .font(.caption)
-                        .foregroundStyle(.secondary)
-                }
-                Spacer()
-            }
-
+            Text(initialRule == nil ? "New cue rule" : "Edit cue rule")
+                .font(.title3.bold()).frame(maxWidth: .infinity, alignment: .leading)
+            Divider()
             Form {
-                Section("Keyword Match Configuration") {
-                    TextField("Spoken keyword or phrase (e.g. 'go', 'cue 1', 'standby')", text: $keyword)
+                Section("Phrase") {
+                    TextField("Spoken phrase", text: $keyword)
 
                     Picker("Match Mode", selection: $matchMode) {
                         Text("Contains phrase anywhere").tag(MatchMode.contains)
@@ -347,16 +195,16 @@ struct RuleEditSheet: View {
                     }
 
                     Picker("Channel Filter", selection: $selectedChannelFilter) {
-                        Text("All Channels (Universal)").tag(UUID?.none)
+                        Text("All channels").tag(UUID?.none)
                         ForEach(channels) { ch in
                             Text(ch.name).tag(UUID?.some(ch.id))
                         }
                     }
 
-                    Toggle("Case sensitive match", isOn: $caseSensitive)
+                    Toggle("Case sensitive", isOn: $caseSensitive).tint(.green)
 
                     HStack {
-                        Text("Cooldown (seconds):")
+                        Text("Cooldown")
                         Slider(value: $cooldownSeconds, in: 0.2...10.0, step: 0.1)
                         Text(String(format: "%.1fs", cooldownSeconds))
                             .monospacedDigit()
@@ -364,7 +212,7 @@ struct RuleEditSheet: View {
                     }
                 }
 
-                Section("Trigger Action") {
+                Section("Action") {
                     Picker("Action Type", selection: $selectedActionType) {
                         ForEach(ActionType.allCases) { type in
                             Text(type.rawValue).tag(type)
@@ -414,7 +262,7 @@ struct RuleEditSheet: View {
                         TextField("Cue List (optional)", text: $mscCueList)
 
                     case .wingLamp:
-                        Text("Plays the WING lamp flash pattern set in the Network MIDI tab, then turns the lamp off. On the WING, Layer 2 encoder 1 must be Lamp Brightness and Custom Controls must be on USB (channel 6, CC 16).")
+                        Text("Uses the flash pattern in MIDI Settings.")
                             .font(.caption)
                     case .flash:
                         Text("Flashes a high-visibility alert border across the LiveCue window.")
@@ -423,7 +271,7 @@ struct RuleEditSheet: View {
                     }
                 }
             }
-            .formStyle(.grouped)
+            .formStyle(.grouped).scrollContentBackground(.hidden)
 
             HStack {
                 Button("Cancel", action: onCancel)
@@ -433,8 +281,6 @@ struct RuleEditSheet: View {
                     save()
                 }
                 .buttonStyle(.borderedProminent)
-                .tint(abletonMint)
-                .foregroundStyle(.black)
                 .keyboardShortcut(.defaultAction)
                 .disabled(keyword.trimmingCharacters(in: .whitespaces).isEmpty)
             }
@@ -442,8 +288,8 @@ struct RuleEditSheet: View {
             .padding(.bottom)
         }
         .padding(16)
-        .frame(minWidth: 500, minHeight: 520)
-        .background(abletonBg)
+        .frame(minWidth: 520, minHeight: 550)
+        .sessionStyle()
         .onAppear {
             if let r = initialRule {
                 keyword = r.keyword

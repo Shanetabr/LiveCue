@@ -2,16 +2,6 @@ import SwiftUI
 import CoreMIDI
 import AppKit
 
-// Ableton Live Theme Colors
-private let abletonBg = Color(red: 0.11, green: 0.11, blue: 0.11)
-private let abletonSurface = Color(red: 0.16, green: 0.16, blue: 0.16)
-private let abletonCard = Color(red: 0.20, green: 0.20, blue: 0.20)
-private let abletonBorder = Color(red: 0.28, green: 0.28, blue: 0.28)
-private let abletonMint = Color(red: 0.0, green: 0.90, blue: 0.46)     // #00E575
-private let abletonAmber = Color(red: 1.0, green: 0.65, blue: 0.10)    // #FFA71A
-
-/// Network MIDI tab: where cues go, the WING lamp and its flash pattern,
-/// and everything technical folded under Advanced.
 struct MIDISettingsView: View {
     var model: Model
     @State private var testChannel: Int = 1
@@ -22,6 +12,7 @@ struct MIDISettingsView: View {
     var body: some View {
         VStack(spacing: 0) {
             header
+            Divider()
 
             ScrollView {
                 VStack(alignment: .leading, spacing: 14) {
@@ -35,48 +26,24 @@ struct MIDISettingsView: View {
                 .padding(16)
             }
         }
-        .background(abletonBg)
+        .frame(minWidth: 560, minHeight: 420)
     }
-
-    // MARK: Header
 
     private var header: some View {
         HStack {
-            HStack(spacing: 8) {
-                Circle()
-                    .fill(midi.networkPortAvailable ? abletonMint : Color.gray)
-                    .frame(width: 8, height: 8)
-                Text("NETWORK MIDI")
-                    .font(.system(size: 15, weight: .heavy, design: .monospaced))
-                    .foregroundStyle(.white)
-            }
+            Text("MIDI settings").font(.title3.bold())
             Spacer()
-            OpenStatusButton(model: model, runTest: true, title: "TEST CONNECTION")
-                .buttonStyle(.plain)
-                .font(.system(size: 12, weight: .bold, design: .monospaced))
-                .padding(.horizontal, 10).padding(.vertical, 6)
-                .background(abletonMint).foregroundStyle(.black).cornerRadius(4)
-            Button {
+            OpenStatusButton(model: model, runTest: true, title: "Test connection")
+            Button("Audio MIDI Setup…") {
                 NSWorkspace.shared.open(URL(fileURLWithPath: "/System/Applications/Utilities/Audio MIDI Setup.app"))
-            } label: {
-                Label("AUDIO MIDI SETUP", systemImage: "network")
-                    .font(.system(size: 12, weight: .bold, design: .monospaced))
-                    .padding(.horizontal, 10).padding(.vertical, 6)
-                    .background(abletonCard).foregroundStyle(.white).cornerRadius(4)
-                    .overlay(RoundedRectangle(cornerRadius: 4).stroke(abletonBorder, lineWidth: 1))
             }
-            .buttonStyle(.plain)
-        }
-        .padding(.horizontal, 16)
-        .padding(.vertical, 12)
-        .background(abletonSurface)
-        .overlay(Rectangle().frame(height: 1).foregroundStyle(abletonBorder), alignment: .bottom)
+        }.padding(18)
     }
 
     // MARK: Send to
 
     private var sendToCard: some View {
-        card("SEND TO") {
+        card("Output") {
             Picker("Send to", selection: Bindable(midi).selectedUSBOutput) {
                 Text("Network MIDI session (audio Mac and bridge)").tag(MIDIEndpointRef(0))
                 ForEach(midi.usbOutputs) { output in
@@ -104,7 +71,7 @@ struct MIDISettingsView: View {
                         ok: midi.bridgeOnline,
                         okText: "Bridge on the audio Mac is online\(midi.lastBridgeReply.map { $0.wingFound ? " and sees the WING" : ", but can't see the WING" } ?? "").",
                         badText: midi.networkPortAvailable
-                            ? "The audio Mac's bridge isn't answering. Press TEST CONNECTION to find out why."
+                            ? "The audio Mac's bridge isn't answering. Press Test connection to find out why."
                             : "No network session. Turn one on in Audio MIDI Setup and connect the audio Mac."
                     )
                 }
@@ -120,25 +87,25 @@ struct MIDISettingsView: View {
 
     private var lampCard: some View {
         let flash = Bindable(midi).lampFlash
-        return card("WING LAMP") {
+        return card("WING lamp") {
             HStack(spacing: 8) {
-                bigButton(midi.isLampFlashing ? "FLASHING…" : "FLASH", color: abletonAmber) { midi.flashWINGLamp() }
-                bigButton("ON", color: Color(white: 0.85)) { midi.setWINGLamp(on: true) }
-                bigButton("OFF", color: Color(white: 0.85)) { midi.setWINGLamp(on: false) }
+                Button(midi.isLampFlashing ? "Flashing…" : "Flash") { midi.flashWINGLamp() }
+                Button("On") { midi.setWINGLamp(on: true) }
+                Button("Off") { midi.setWINGLamp(on: false) }
                 Spacer()
                 Text("Last sent: \(midi.lastSentMIDI)")
-                    .font(.system(size: 11, design: .monospaced))
+                    .font(.callout).monospacedDigit()
                     .foregroundStyle(.secondary)
             }
 
-            Divider().background(abletonBorder)
+            Divider()
 
             HStack {
                 Text("Flash pattern").font(.system(size: 13, weight: .bold))
                 Spacer()
                 Text(midi.lampFlash.presetName ?? "Custom")
-                    .font(.system(size: 11, weight: .bold, design: .monospaced))
-                    .foregroundStyle(abletonAmber)
+                    .font(.callout).monospacedDigit()
+                    .foregroundStyle(Color.orange)
             }
             HStack(spacing: 6) {
                 ForEach(LampFlashSettings.presets) { preset in
@@ -148,13 +115,7 @@ struct MIDISettingsView: View {
                         next.brightness = midi.lampFlash.brightness
                         midi.lampFlash = next
                     }
-                    .buttonStyle(.plain)
-                    .font(.system(size: 12, weight: .semibold))
-                    .padding(.horizontal, 10).padding(.vertical, 5)
-                    .background(selected ? abletonAmber : abletonSurface)
-                    .foregroundStyle(selected ? .black : .white)
-                    .cornerRadius(4)
-                    .overlay(RoundedRectangle(cornerRadius: 4).stroke(selected ? abletonAmber : abletonBorder, lineWidth: 1))
+                    .disabled(selected)
                 }
             }
 
@@ -167,7 +128,7 @@ struct MIDISettingsView: View {
             HStack {
                 Text("Flashes").frame(width: 130, alignment: .leading)
                 Stepper(value: flash.flashes, in: 1...20) {
-                    Text("\(midi.lampFlash.flashes)").font(.system(size: 13, weight: .bold, design: .monospaced))
+                    Text("\(midi.lampFlash.flashes)").font(.callout).monospacedDigit()
                 }
                 Spacer()
             }
@@ -187,7 +148,7 @@ struct MIDISettingsView: View {
                 Button("Reset") { midi.lampFlash = .default }
                     .disabled(midi.lampFlash == .default)
             }
-            Text("Saved automatically. Used by the Front of House rule, the FLASH button and Test Connection. The lamp always ends off.")
+            Text("Saved automatically. Used by the Front of House rule, the Flash button and Test Connection. The lamp always ends off.")
                 .font(.caption)
                 .foregroundStyle(.secondary)
         }
@@ -199,7 +160,7 @@ struct MIDISettingsView: View {
     private var advancedSection: some View {
         DisclosureGroup(isExpanded: $showAdvanced) {
             VStack(alignment: .leading, spacing: 14) {
-                card("RECEIVING") {
+                card("Receiving") {
                     Picker("Network receive port", selection: Bindable(midi).selectedNetworkInputID) {
                         Text("Choose a network port").tag(Optional<MIDIUniqueID>.none)
                         ForEach(midi.networkInputs) { input in
@@ -211,34 +172,20 @@ struct MIDISettingsView: View {
                     }
                     Text("LiveCue hears the bridge's answers here. It normally matches the session you send on.")
                         .font(.caption).foregroundStyle(.secondary)
-                    Toggle("Bridge incoming network MIDI to the selected WING USB output", isOn: Bindable(midi).bridgeNetworkToUSB)
-                        .disabled(!midi.usbOutputs.contains(where: { $0.id == midi.selectedUSBOutput }))
-                    Text("Only when LiveCue runs on the Mac plugged into the WING. A separate audio Mac uses Bridge Connector instead. Keep Audio MIDI Setup's Live routings blank while any bridge is on.")
-                        .font(.caption).foregroundStyle(.secondary)
                     Text("Received: \(midi.receivedNetworkMessages) • Forwarded to USB: \(midi.forwardedMessages) • Sent: \(midi.sentMessageCount)")
-                        .font(.system(size: 11, design: .monospaced))
+                        .font(.callout).monospacedDigit()
                     Text("Last received: \(midi.lastReceivedMIDI)")
-                        .font(.system(size: 11, design: .monospaced))
+                        .font(.callout).monospacedDigit()
                 }
 
-                card("AUDIO MAC BRIDGE") {
-                    HStack {
-                        Button("Get bridge installer") { model.connectionTest.perform(.getBridgeInstaller) }
-                        Spacer()
-                    }
-                    Text(model.connectionTest.installerMessage
-                         ?? "Saves BridgeConnector.zip to Downloads, ready to copy to the audio Mac.")
-                        .font(.caption).foregroundStyle(.secondary)
-                }
-
-                card("MACS ON THE NETWORK") {
+                card("Macs on the network") {
                     if midi.advertisedHostNames.isEmpty {
                         Text("No network MIDI sessions seen yet.")
                             .font(.system(size: 12)).foregroundStyle(.secondary)
                     } else {
                         ForEach(midi.advertisedHostNames, id: \.self) { name in
                             HStack(spacing: 8) {
-                                Image(systemName: "desktopcomputer").foregroundStyle(abletonMint)
+                                Image(systemName: "desktopcomputer").foregroundStyle(Color.green)
                                 Text(name).font(.system(size: 12, weight: .semibold))
                                 if name == MIDIEngine.thisMacName {
                                     Text("this Mac").font(.caption).foregroundStyle(.secondary)
@@ -250,7 +197,7 @@ struct MIDISettingsView: View {
                         .font(.caption).foregroundStyle(.secondary)
                 }
 
-                card("QUICK MIDI TEST") {
+                card("MIDI test") {
                     HStack(spacing: 10) {
                         Button("Note On (C4)") { midi.sendNoteOn(channel: UInt8(testChannel - 1), note: 60, velocity: 127) }
                         Button("Note Off (C4)") { midi.sendNoteOff(channel: UInt8(testChannel - 1), note: 60, velocity: 0) }
@@ -263,8 +210,8 @@ struct MIDISettingsView: View {
             }
             .padding(.top, 10)
         } label: {
-            Text("ADVANCED")
-                .font(.system(size: 11, weight: .heavy, design: .monospaced))
+            Text("Advanced")
+                .font(.callout).monospacedDigit()
                 .foregroundStyle(Color(white: 0.6))
         }
     }
@@ -273,36 +220,19 @@ struct MIDISettingsView: View {
 
     private func card<Content: View>(_ title: String, @ViewBuilder content: () -> Content) -> some View {
         VStack(alignment: .leading, spacing: 10) {
-            Text(title)
-                .font(.system(size: 11, weight: .heavy, design: .monospaced))
-                .foregroundStyle(Color(white: 0.6))
+            Text(title).font(.headline)
             content()
-        }
-        .padding(14)
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .background(abletonCard)
-        .cornerRadius(6)
-        .overlay(RoundedRectangle(cornerRadius: 6).stroke(abletonBorder, lineWidth: 1))
+            Divider().padding(.top, 6)
+        }.frame(maxWidth: .infinity, alignment: .leading)
     }
 
     private func statusLine(ok: Bool, okText: String, badText: String) -> some View {
         HStack(spacing: 8) {
-            Circle().fill(ok ? abletonMint : abletonAmber).frame(width: 8, height: 8)
+            Circle().fill(ok ? Color.green : Color.orange).frame(width: 8, height: 8)
             Text(ok ? okText : badText)
                 .font(.system(size: 12))
-                .foregroundStyle(ok ? abletonMint : abletonAmber)
+                .foregroundStyle(ok ? Color.green : Color.orange)
         }
-    }
-
-    private func bigButton(_ title: String, color: Color, action: @escaping () -> Void) -> some View {
-        Button(action: action) {
-            Text(title)
-                .font(.system(size: 12, weight: .heavy, design: .monospaced))
-                .frame(minWidth: 64)
-                .padding(.horizontal, 10).padding(.vertical, 7)
-                .background(color).foregroundStyle(.black).cornerRadius(4)
-        }
-        .buttonStyle(.plain)
     }
 
     private func sliderRow(_ title: String, value: Binding<Double>, range: ClosedRange<Double>, step: Double, label: String) -> some View {
@@ -310,21 +240,21 @@ struct MIDISettingsView: View {
             Text(title).frame(width: 130, alignment: .leading)
             Slider(value: value, in: range, step: step)
             Text(label)
-                .font(.system(size: 12, weight: .bold, design: .monospaced))
+                .font(.callout).monospacedDigit()
                 .frame(width: 60, alignment: .trailing)
         }
     }
 
     private func errorBanner(_ err: String) -> some View {
         HStack(spacing: 8) {
-            Image(systemName: "exclamationmark.triangle.fill").foregroundStyle(abletonAmber)
-            Text(err).font(.system(size: 12, design: .monospaced)).foregroundStyle(abletonAmber)
+            Image(systemName: "exclamationmark.triangle.fill").foregroundStyle(Color.orange)
+            Text(err).font(.callout).monospacedDigit().foregroundStyle(Color.orange)
             Spacer()
         }
         .padding(10)
-        .background(abletonAmber.opacity(0.12))
+        .background(Color.orange.opacity(0.12))
         .cornerRadius(6)
-        .overlay(RoundedRectangle(cornerRadius: 6).stroke(abletonAmber.opacity(0.3), lineWidth: 1))
+        .overlay(RoundedRectangle(cornerRadius: 6).stroke(Color.orange.opacity(0.3), lineWidth: 1))
     }
 }
 
@@ -344,12 +274,12 @@ struct FlashPatternPreview: View {
                 let x0 = schedule[i].time / total * size.width
                 let x1 = schedule[i + 1].time / total * size.width
                 let rect = CGRect(x: x0, y: 3, width: max(2, x1 - x0), height: size.height - 6)
-                context.fill(Path(roundedRect: rect, cornerRadius: 2), with: .color(abletonAmber.opacity(alpha)))
+                context.fill(Path(roundedRect: rect, cornerRadius: 2), with: .color(Color.orange.opacity(alpha)))
             }
         }
         .overlay(alignment: .bottomTrailing) {
             Text(LampFlashSettings.fmt(total))
-                .font(.system(size: 9, weight: .bold, design: .monospaced))
+                .font(.callout).monospacedDigit()
                 .foregroundStyle(Color(white: 0.6))
                 .padding(.trailing, 4).padding(.bottom, 1)
         }

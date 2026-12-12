@@ -30,23 +30,24 @@
 	<key>CFBundlePackageType</key>
 	<string>APPL</string>
 	<key>CFBundleShortVersionString</key>
-	<string>1.5.1</string>
+	<string>2.0.0</string>
 	<key>CFBundleVersion</key>
-	<string>10</string>
+	<string>11</string>
 	<key>LSMinimumSystemVersion</key>
 	<string>26.0</string>
 	<key>NSBonjourServices</key>
 	<array>
 		<string>_apple-midi._udp</string>
+		<string>_livecue-share._tcp</string>
 	</array>
 	<key>NSHighResolutionCapable</key>
 	<true/>
 	<key>NSLocalNetworkUsageDescription</key>
-	<string>LiveCue needs local network access to discover and send MIDI to show control devices.</string>
+	<string>LiveCue needs local network access to share sessions with nearby Macs and route MIDI to show control devices.</string>
 	<key>NSMicrophoneUsageDescription</key>
 	<string>LiveCue listens to the input you choose and transcribes spoken comms in real-time.</string>
 	<key>NSSpeechRecognitionUsageDescription</key>
-	<string>LiveCue turns speech into text locally on this Mac. Nothing is sent anywhere.</string>
+	<string>LiveCue turns speech into text locally on this Mac. You can share the transcript with Macs you invite.</string>
 	<key>UTExportedTypeDeclarations</key>
 	<array>
 		<dict>
