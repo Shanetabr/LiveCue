@@ -1,14 +1,16 @@
 # LiveCue 2
 
+[**Visit the LiveCue website**](https://shanetabr.github.io/LiveCue/) · [**Download for Mac**](https://github.com/Shanetabr/LiveCue/releases/download/v2/LiveCue-v2-macOS-arm64.zip) · [**Watch the 60-second demo**](https://shanetabr.github.io/LiveCue/#demo)
+
 **Say a word on comms, fire a cue.** LiveCue is a macOS app that transcribes
 live talkback audio on the device and turns spoken keywords into MIDI show
 control: QLab cues, MIDI Show Control for lighting desks, or console macros.
 
 Free and open source under the [MIT license](LICENSE). Speech recognition runs on your Mac. With speech assets installed, you can work offline. Optional session sharing sends transcripts and rules to invited Macs on the local network.
 
-[**Download LiveCue 2 for Mac**](https://github.com/Shanetabr/LiveCue/releases/download/v2/LiveCue-v2-macOS-arm64.zip) · [**Watch the 60-second demo**](https://github.com/Shanetabr/LiveCue/releases/download/v2/LiveCue-v2.mp4) · [Release notes and checksum](https://github.com/Shanetabr/LiveCue/releases/tag/v2)
+For church production teams, LiveCue gives volunteers a way to catch a missed standby call and lets directors rehearse a spoken cue with a visual alert before connecting show outputs.
 
-The ZIP requires Apple silicon and macOS 26 or later. It is ad hoc signed and has not been notarized by Apple. If macOS blocks the app, you can [build from source](#build-and-run).
+The ZIP requires Apple silicon and macOS 26 or later. See the [release notes and checksum](https://github.com/Shanetabr/LiveCue/releases/tag/v2). It is ad hoc signed and has not been notarized by Apple. If macOS blocks the app, you can [build from source](#build-and-run).
 
 [![Watch the LiveCue demo with sample rehearsal data](docs/screenshot.png)](https://github.com/Shanetabr/LiveCue/releases/download/v2/LiveCue-v2.mp4)
 
